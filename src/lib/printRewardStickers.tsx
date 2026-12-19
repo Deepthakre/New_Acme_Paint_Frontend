@@ -83,11 +83,9 @@ function rowMarkup(chunk: PrintableBarcode[], paper: StickerPaper, forPrint = fa
   const R = rowWidthMm(paper);
   const used = paper.columns * STICKER_SIZE_MM + (paper.columns - 1) * STICKER_GAP_MM;
   const side = Math.max(0, (R - used) / 2);
-  const [, pageH] = pageSizeMm(paper);
   // Stickers are top-aligned, so rotating about the centre of a R x 102 box == rotating about (R/2, 102/2) here.
   const origin = `${R / 2}mm ${ROTATE_BOX_HEIGHT_MM / 2}mm`;
-  //const boxH = forPrint ? `${pageH - 0.1}mm` : `${ROTATE_BOX_HEIGHT_MM}mm`;
-  const tOrigin = forPrint ? origin : '35% 35%';
+  const tOrigin = forPrint ? origin : '50% 50%';
   return `<div class="label-row" style="width:${R}mm;height:50mm;padding-left:${side}mm;display:flex;flex-flow:row nowrap;justify-content:flex-start;align-items:flex-start;gap:${STICKER_GAP_MM}mm;overflow:hidden;transform:rotate(90deg);transform-origin:${tOrigin};">${chunk.map((c) => stickerMarkup(c, paper.rotate)).join('')}</div>`;
 }
 
