@@ -4,7 +4,7 @@ import { Field, TextInput, Select } from '../../components/ui/Field';
 import Button, { LinkButton } from '../../components/ui/Button';
 import StatusPill from '../../components/ui/StatusPill';
 import * as api from '../../lib/apiClient';
-import { barcodesCsv, downloadText, isLocalUrl, printRewardStickers, publicBaseUrl, STICKER_CSS, stickerMarkup } from '../../lib/printRewardStickers';
+import { barcodesCsv, DEFAULT_STICKER_PAPER, downloadText, isLocalUrl, isStickerPaperValid, MAX_ROLL_WIDTH_MM, minRollWidth, printRewardStickers, publicBaseUrl, STICKER_CSS, stickerRowPreview, type StickerPaper } from '../../lib/printRewardStickers';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { SIZE_OPTIONS } from '../../lib/constants';
 import { formatPaise, type BarcodeRun, type GenerateBarcodesResult, type PainterAdminRow, type RewardClaimRow, type RewardRate, type RewardStats } from '../../types';
@@ -183,6 +183,7 @@ function GenerateTab({ onChange }: { onChange: () => void }) {
   const [count, setCount] = useState('100');
   const [label, setLabel] = useState('');
   const [fresh, setFresh] = useState<GenerateBarcodesResult | null>(null);
+  const [paper, setPaper] = useState<StickerPaper>(DEFAULT_STICKER_PAPER);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -217,13 +218,28 @@ function GenerateTab({ onChange }: { onChange: () => void }) {
           <div className="flex gap-6 flex-wrap items-start">
             <div>
               <style>{STICKER_CSS}</style>
-              <div className="border border-dashed border-line inline-block" dangerouslySetInnerHTML={{ __html: stickerMarkup(fresh.codes[0]) }} />
-              <div className="text-[11px] text-ink-soft mt-1">Preview (actual size 50 × 50 mm)</div>
+              <div className="border border-dashed border-line inline-block" dangerouslySetInnerHTML={{ __html: stickerRowPreview(fresh.codes, paper) }} />
+              <div className="text-[11px] text-ink-soft mt-1">Preview of the first roll row (each sticker 50 × 50 mm, {paper.columns} across)</div>
             </div>
             <div className="grid gap-3 max-w-sm">
-              <Button variant="blue" onClick={() => printRewardStickers(fresh.codes)}>Print {fresh.generated} stickers (50×50 mm)</Button>
+              <div className="flex flex-col gap-2">
+                <span className="text-xs text-ink-soft">Stickers across roll</span>
+                <div className="flex gap-2" role="group" aria-label="Stickers across roll">
+                  {([1, 2] as const).map((n) => (
+                    <button key={n} type="button" aria-pressed={paper.columns === n} onClick={() => setPaper({ ...paper, columns: n })}
+                      className={`rounded-md border px-3 py-2 text-xs font-semibold ${paper.columns === n ? 'border-teal bg-teal-soft text-teal' : 'border-line bg-white text-ink-soft'}`}>{n} across</button>
+                  ))}
+                </div>
+                {paper.columns === 2 && (
+                  <Field label="Usable roll width (mm)" error={isStickerPaperValid(paper) ? undefined : `Enter a width from ${minRollWidth()} to ${MAX_ROLL_WIDTH_MM} mm.`}>
+                    <TextInput inputMode="numeric" value={String(paper.rollWidth || '')} onChange={(e) => setPaper({ ...paper, rollWidth: Number(e.target.value.replace(/\D/g, '')) })} />
+                  </Field>
+                )}
+              </div>
+              <Button variant="blue" disabled={!isStickerPaperValid(paper)} onClick={() => printRewardStickers(fresh.codes, paper)}>Print {fresh.generated} stickers (50×50 mm, {paper.columns} across)</Button>
+              <Button variant="violet" onClick={() => printRewardStickers(fresh.codes.slice(0, paper.columns), paper)} disabled={!isStickerPaperValid(paper)}>Test print (1 row)</Button>
               <Button variant="violet" onClick={() => downloadText(`reward-stickers-${fresh.label}.csv`, barcodesCsv(fresh.codes))}>Download CSV (for print vendor)</Button>
-              <p className="text-xs text-ink-soft">In the print window choose paper size <b>50 × 50 mm</b>, margins <b>None</b>, scale <b>100%</b>. One sticker prints per page. Test-print and scan one with a phone before printing the whole run.</p>
+              <p className="text-xs text-ink-soft">Printer: TSC TTP-244 Pro. In the print window pick the TSC driver, paper size <b>{paper.columns === 2 ? paper.rollWidth : 50} × 50 mm</b>, margins <b>None</b>, scale <b>100%</b>. One roll row (<b>{paper.columns} sticker{paper.columns > 1 ? 's' : ''}</b>) prints per label. Test-print one row and scan it with a phone before printing the whole run.</p>
             </div>
           </div>
         </div>
