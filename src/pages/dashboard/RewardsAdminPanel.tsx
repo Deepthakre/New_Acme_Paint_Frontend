@@ -237,11 +237,11 @@ function GenerateTab({ onChange }: { onChange: () => void }) {
                 )}
               </div>
               <div className="flex flex-col gap-2">
-                <span className="text-xs text-ink-soft">Rotate sticker row</span>
+                <span className="text-xs text-ink-soft">Rotate row line (stickers/QR stay upright)</span>
                 <div className="flex flex-wrap gap-2" role="group" aria-label="Rotate sticker row">
-                  {([0, 90, 180, 270] as const).map((deg) => (
+                  {([0, 90, 270] as const).map((deg) => (
                     <button key={deg} type="button" aria-pressed={paper.rotate === deg} onClick={() => setPaper({ ...paper, rotate: deg })}
-                      className={`rounded-md border px-3 py-2 text-xs font-semibold ${paper.rotate === deg ? 'border-teal bg-teal-soft text-teal' : 'border-line bg-white text-ink-soft'}`}>{deg === 0 ? 'Normal' : `Rotate ${deg}°`}</button>
+                      className={`rounded-md border px-3 py-2 text-xs font-semibold ${paper.rotate === deg ? 'border-teal bg-teal-soft text-teal' : 'border-line bg-white text-ink-soft'}`}>{deg === 0 ? 'Normal' : `Row ${deg}°`}</button>
                   ))}
                 </div>
               </div>

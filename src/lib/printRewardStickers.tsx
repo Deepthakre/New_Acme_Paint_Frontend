@@ -29,8 +29,8 @@ export interface StickerPaper {
   columns: 1 | 2;
   /** Usable roll width in mm. Only used for 2 across (102 to 108 mm). */
   rollWidth: number;
-  /** Rotates the whole row of stickers (clockwise degrees). 0 = normal. */
-  rotate: 0 | 90 | 180 | 270;
+  /** Rotates only the row line (clockwise degrees); every sticker stays upright. 0 = normal. */
+  rotate: 0 | 90 | 270;
 }
 
 export const DEFAULT_STICKER_PAPER: StickerPaper = { columns: 2, rollWidth: 102, rotate: 0 };
@@ -39,15 +39,17 @@ export const DEFAULT_STICKER_PAPER: StickerPaper = { columns: 2, rollWidth: 102,
 export const rowWidthMm = (p: StickerPaper): number => (p.columns === 2 ? p.rollWidth : STICKER_SIZE_MM);
 /** Page size [width, height] in mm after rotation. This is the paper size to select in the printer driver. */
 export const pageSizeMm = (p: StickerPaper): [number, number] =>
-  p.rotate === 90 || p.rotate === 270 ? [STICKER_SIZE_MM, rowWidthMm(p)] : [rowWidthMm(p), STICKER_SIZE_MM];
+  p.rotate !== 0 ? [STICKER_SIZE_MM, rowWidthMm(p)] : [rowWidthMm(p), STICKER_SIZE_MM];
 export const minRollWidth = (): number => STICKER_SIZE_MM * 2 + STICKER_GAP_MM; // 102 mm
 export const isStickerPaperValid = (p: StickerPaper): boolean =>
   p.columns === 1 || (Number.isFinite(p.rollWidth) && p.rollWidth >= minRollWidth() && p.rollWidth <= MAX_ROLL_WIDTH_MM);
 
 /** Markup of ONE 50 x 50 mm sticker. Used for printing and for the on-screen preview. */
-export function stickerMarkup(c: PrintableBarcode): string {
+export function stickerMarkup(c: PrintableBarcode, rowRotate: 0 | 90 | 270 = 0): string {
   const svg = renderToStaticMarkup(<QRCodeSVG value={rewardUrl(c.code)} size={256} level="M" includeMargin />);
-  return `<div class="s">
+  // When the row is rotated, each sticker is turned back by the same angle so it stays upright.
+  const upright = rowRotate ? ` style="transform:rotate(${-rowRotate}deg);transform-origin:50% 50%;"` : '';
+  return `<div class="s"${upright}>
     <div class="h">${esc(STICKER_TITLE)}</div>
     <div class="qr">${svg}</div>
     <div class="t">${esc(STICKER_SCAN_TEXT)}</div>
@@ -70,11 +72,10 @@ function rowPage(chunk: PrintableBarcode[], paper: StickerPaper, pageBreak: bool
   const transform =
     paper.rotate === 90 ? `transform:translateX(${STICKER_SIZE_MM}mm) rotate(90deg);`
     : paper.rotate === 270 ? `transform:translateY(${R}mm) rotate(270deg);`
-    : paper.rotate === 180 ? `transform:translate(${R}mm,${STICKER_SIZE_MM}mm) rotate(180deg);`
     : '';
   const brk = pageBreak ? 'page-break-after:always;break-after:page;' : '';
   return `<div style="position:relative;width:${pw}mm;height:${ph}mm;overflow:hidden;page-break-inside:avoid;break-inside:avoid;${brk}">
-    <div style="position:absolute;top:0;left:0;width:${R}mm;height:${STICKER_SIZE_MM}mm;padding-left:${side}mm;display:flex;flex-flow:row nowrap;justify-content:flex-start;gap:${STICKER_GAP_MM}mm;transform-origin:0 0;${transform}">${chunk.map(stickerMarkup).join('')}</div>
+    <div style="position:absolute;top:0;left:0;width:${R}mm;height:${STICKER_SIZE_MM}mm;padding-left:${side}mm;display:flex;flex-flow:row nowrap;justify-content:flex-start;gap:${STICKER_GAP_MM}mm;transform-origin:0 0;${transform}">${chunk.map((c) => stickerMarkup(c, paper.rotate)).join('')}</div>
   </div>`;
 }
 
@@ -85,7 +86,7 @@ export function stickerRowPreview(codes: PrintableBarcode[], paper: StickerPaper
 
 /**
  * Full print document. One roll ROW per page, same idea as the Manufacturing page.
- * Unrotated page = (2 x 50 + 2 gap, up to 108 mm) x 50 mm; rotated 90/270 the page is 50 mm x that width.
+ * Unrotated page = (2 x 50 + 2 gap, up to 108 mm) x 50 mm; with the row rotated 90/270 the page is 50 mm x that width (stickers stay upright).
  * With an odd number of stickers the last row holds a single sticker in the left position.
  */
 export function buildStickersHtml(codes: PrintableBarcode[], paper: StickerPaper): string {
