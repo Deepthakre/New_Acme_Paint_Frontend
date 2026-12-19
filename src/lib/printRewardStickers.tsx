@@ -37,8 +37,11 @@ export const DEFAULT_STICKER_PAPER: StickerPaper = { columns: 2, rollWidth: 102,
 
 /** Width of one unrotated roll row in mm. */
 export const rowWidthMm = (p: StickerPaper): number => (p.columns === 2 ? p.rollWidth : STICKER_SIZE_MM);
-/** Page size [width, height] in mm. The row is always horizontal: roll width x 50 mm. */
-export const pageSizeMm = (p: StickerPaper): [number, number] => [rowWidthMm(p), STICKER_SIZE_MM];
+/**
+ * Print page size [width, height] in mm. The row (roll width x 50 mm) is rotated 90deg, so the page is the
+ * rotated footprint: 50 mm wide x roll width tall (50 x 102 mm). One rotated row fills exactly one page.
+ */
+export const pageSizeMm = (p: StickerPaper): [number, number] => [STICKER_SIZE_MM, rowWidthMm(p)];
 export const minRollWidth = (): number => STICKER_SIZE_MM * 2 + STICKER_GAP_MM; // 102 mm
 export const isStickerPaperValid = (p: StickerPaper): boolean =>
   p.columns === 1 || (Number.isFinite(p.rollWidth) && p.rollWidth >= minRollWidth() && p.rollWidth <= MAX_ROLL_WIDTH_MM);
@@ -63,19 +66,12 @@ export const STICKER_CSS = `
 `;
 
 /**
- * Height (mm) of the box the rotated row turns inside. 102 mm keeps the rotated sticker pair where the old
- * "height:102mm" setting put it. Change only this number to shift the rotated layout.
- */
-export const ROTATE_BOX_HEIGHT_MM = 102;
-
-/**
- * Inline style for the PARENT of a .label-row: carries the width and the 90deg rotation. Its layout height is
- * exactly one page row (50 mm), so a rotation never makes the browser add a blank page. The pivot is set with
- * transform-origin so the rotated position equals a 102 mm tall box.
+ * Style of the .row-wrap div (the PARENT of .label-row). It carries the width and the 90deg rotation.
+ * It sits inside a .page box that is exactly the rotated footprint (50 x 102 mm), centred, so after the
+ * rotation the row fills the page completely: no half-empty page, no skipped row.
  */
 export function rowWrapStyle(paper: StickerPaper): string {
-  const R = rowWidthMm(paper);
-  return `width:${R}mm;height:${STICKER_SIZE_MM}mm;transform:rotate(90deg);transform-origin:${R / 2}mm ${ROTATE_BOX_HEIGHT_MM / 2}mm;`;
+  return `position:absolute;left:50%;top:50%;width:${rowWidthMm(paper)}mm;height:${STICKER_SIZE_MM}mm;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center;`;
 }
 
 /** One roll row (1 or 2 stickers). Plain flex row, no width or rotation here: the parent div has those. */
@@ -83,7 +79,7 @@ function rowMarkup(chunk: PrintableBarcode[], paper: StickerPaper): string {
   const R = rowWidthMm(paper);
   const used = paper.columns * STICKER_SIZE_MM + (paper.columns - 1) * STICKER_GAP_MM;
   const side = Math.max(0, (R - used) / 2);
-  return `<div class="label-row" style="width:100%;height:${STICKER_SIZE_MM}mm;padding-left:${side}mm;display:flex;align-items:flex-start;gap:${STICKER_GAP_MM}mm;overflow:hidden;">${chunk.map((c) => stickerMarkup(c, paper.rotate)).join('')}</div>`;
+  return `<div class="label-row" style="width:100%;height:${STICKER_SIZE_MM}mm;padding-left:${side}mm;display:flex;flex-flow:row nowrap;justify-content:flex-start;align-items:flex-start;gap:${STICKER_GAP_MM}mm;overflow:hidden;">${chunk.map((c) => stickerMarkup(c, paper.rotate)).join('')}</div>`;
 }
 
 /** Preview: the first roll row, to be placed inside the rotated parent div (see rowWrapStyle). */
@@ -93,20 +89,20 @@ export function stickerRowPreview(codes: PrintableBarcode[], paper: StickerPaper
 
 /**
  * Full print document, built like the Manufacturing page's label sheet: @page = one roll row
- * (roll width x 50 mm), one .label-row per page. With an odd number of stickers the last row holds one
+ * (50 mm x roll width, i.e. one rotated row), one .page per row. With an odd number of stickers the last row holds one
  * sticker in the left position.
  */
 export function buildStickersHtml(codes: PrintableBarcode[], paper: StickerPaper): string {
   const [pw, ph] = pageSizeMm(paper);
   const rows: string[] = [];
-  for (let i = 0; i < codes.length; i += paper.columns) rows.push(`<div class="row-wrap" style="${rowWrapStyle(paper)}">${rowMarkup(codes.slice(i, i + paper.columns), paper)}</div>`);
+  for (let i = 0; i < codes.length; i += paper.columns) rows.push(`<div class="page"><div class="row-wrap" style="${rowWrapStyle(paper)}">${rowMarkup(codes.slice(i, i + paper.columns), paper)}</div></div>`);
   return `<!doctype html><html><head><meta charset="utf-8"><title>Reward stickers 50x50</title><style>
     @page { size: ${pw}mm ${ph}mm; margin: 0; }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     ${STICKER_CSS}
-    .row-wrap { page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid; }
-    .row-wrap:last-child { page-break-after: auto; break-after: auto; }
+    .page { position: relative; width: ${pw}mm; height: ${ph - 0.1}mm; overflow: hidden; page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid; }
+    .page:last-child { page-break-after: auto; break-after: auto; }
   </style></head><body>${rows.join('')}</body></html>`;
 }
 

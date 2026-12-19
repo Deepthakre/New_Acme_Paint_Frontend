@@ -4,7 +4,7 @@ import { Field, TextInput, Select } from '../../components/ui/Field';
 import Button, { LinkButton } from '../../components/ui/Button';
 import StatusPill from '../../components/ui/StatusPill';
 import * as api from '../../lib/apiClient';
-import { barcodesCsv, DEFAULT_STICKER_PAPER, downloadText, isLocalUrl, isStickerPaperValid, MAX_ROLL_WIDTH_MM, minRollWidth, pageSizeMm, printRewardStickers, publicBaseUrl, STICKER_CSS, stickerRowPreview, type StickerPaper } from '../../lib/printRewardStickers';
+import { barcodesCsv, DEFAULT_STICKER_PAPER, downloadText, isLocalUrl, isStickerPaperValid, MAX_ROLL_WIDTH_MM, minRollWidth, pageSizeMm, printRewardStickers, rowWidthMm, publicBaseUrl, STICKER_CSS, stickerRowPreview, type StickerPaper } from '../../lib/printRewardStickers';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { SIZE_OPTIONS } from '../../lib/constants';
 import { formatPaise, type BarcodeRun, type GenerateBarcodesResult, type PainterAdminRow, type RewardClaimRow, type RewardRate, type RewardStats } from '../../types';
@@ -218,7 +218,7 @@ function GenerateTab({ onChange }: { onChange: () => void }) {
           <div className="flex gap-6 flex-wrap items-start">
             <div>
               <style>{STICKER_CSS}</style>
-              <div className="border border-dashed border-line inline-block" style={{ width: `${pageSizeMm(paper)[0]}mm`, height: '50mm', transform: 'rotate(90deg)', transformOrigin: 'center', margin: `0mm` }} dangerouslySetInnerHTML={{ __html: stickerRowPreview(fresh.codes, paper) }} />
+              <div className="border border-dashed border-line inline-block" style={{ width: `${rowWidthMm(paper)}mm`, height: '50mm', transform: 'rotate(90deg)', transformOrigin: 'center', margin: `0mm ${(rowWidthMm(paper) - 50) / 2}mm` }} dangerouslySetInnerHTML={{ __html: stickerRowPreview(fresh.codes, paper) }} />
               <div className="text-[11px] text-ink-soft mt-1">Preview of the first roll row (each sticker 50 × 50 mm, {paper.columns} across)</div>
             </div>
             <div className="grid gap-3 max-w-sm">
