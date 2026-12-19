@@ -71,7 +71,7 @@ function rowMarkup(chunk: PrintableBarcode[], paper: StickerPaper): string {
   const R = rowWidthMm(paper);
   const used = paper.columns * STICKER_SIZE_MM + (paper.columns - 1) * STICKER_GAP_MM;
   const side = Math.max(0, (R - used) / 2);
-  return `<div class="label-row" style="width:${R}mm;height:${STICKER_SIZE_MM}mm;padding-left:${side}mm;display:flex;flex-flow:row nowrap;justify-content:flex-start;align-items:flex-start;gap:${STICKER_GAP_MM}mm;overflow:hidden;transform: rotate(90deg);">${chunk.map((c) => stickerMarkup(c, paper.rotate)).join('')}</div>`;
+  return `<div class="label-row" style="width:${R}mm;height:80mm;padding-left:${side}mm;display:flex;flex-flow:row nowrap;justify-content:flex-start;align-items:flex-start;gap:${STICKER_GAP_MM}mm;overflow:hidden;transform: rotate(90deg);">${chunk.map((c) => stickerMarkup(c, paper.rotate)).join('')}</div>`;
 }
 
 /** Preview: the first roll row exactly as it prints. */
