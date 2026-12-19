@@ -67,11 +67,28 @@ export const STICKER_CSS = `
  * as wide as the roll and 50 mm tall, stickers side by side with a 2 mm gap. Base styles are inline so the
  * on-screen preview looks the same as the print.
  */
-function rowMarkup(chunk: PrintableBarcode[], paper: StickerPaper): string {
+/**
+ * Height (mm) of the box the row is rotated inside. 102 mm keeps the rotated sticker pair exactly where it
+ * was positioned with the old "height:102mm" setting. Change only this number to shift the rotated layout.
+ */
+export const ROTATE_BOX_HEIGHT_MM = 102;
+
+/**
+ * forPrint = true: the row's LAYOUT height is exactly one page (50 mm), so the browser gives every row its own
+ * page and never skips one. The 102 mm rotation geometry is kept through transform-origin instead of a 102 mm
+ * tall box (a transform never changes layout, a tall box does - that is what pushed every 2nd row to a blank page).
+ * forPrint = false: on-screen preview, uses the full rotate box so nothing overlaps the page UI.
+ */
+function rowMarkup(chunk: PrintableBarcode[], paper: StickerPaper, forPrint = false): string {
   const R = rowWidthMm(paper);
   const used = paper.columns * STICKER_SIZE_MM + (paper.columns - 1) * STICKER_GAP_MM;
   const side = Math.max(0, (R - used) / 2);
-  return `<div class="label-row" style="width:${R}mm;height:82mm;padding-left:${side}mm;display:flex;flex-flow:row nowrap;justify-content:flex-start;align-items:flex-start;gap:${STICKER_GAP_MM}mm;overflow:hidden;transform: rotate(90deg);">${chunk.map((c) => stickerMarkup(c, paper.rotate)).join('')}</div>`;
+  const [, pageH] = pageSizeMm(paper);
+  // Stickers are top-aligned, so rotating about the centre of a R x 102 box == rotating about (R/2, 102/2) here.
+  const origin = `${R / 2}mm ${ROTATE_BOX_HEIGHT_MM / 2}mm`;
+  const boxH = forPrint ? `${pageH - 0.1}mm` : `${ROTATE_BOX_HEIGHT_MM}mm`;
+  const tOrigin = forPrint ? origin : '50% 50%';
+  return `<div class="label-row" style="width:${R}mm;height:${boxH};padding-left:${side}mm;display:flex;flex-flow:row nowrap;justify-content:flex-start;align-items:flex-start;gap:${STICKER_GAP_MM}mm;overflow:hidden;transform:rotate(90deg);transform-origin:${tOrigin};">${chunk.map((c) => stickerMarkup(c, paper.rotate)).join('')}</div>`;
 }
 
 /** Preview: the first roll row exactly as it prints. */
@@ -87,7 +104,7 @@ export function stickerRowPreview(codes: PrintableBarcode[], paper: StickerPaper
 export function buildStickersHtml(codes: PrintableBarcode[], paper: StickerPaper): string {
   const [pw, ph] = pageSizeMm(paper);
   const rows: string[] = [];
-  for (let i = 0; i < codes.length; i += paper.columns) rows.push(rowMarkup(codes.slice(i, i + paper.columns), paper));
+  for (let i = 0; i < codes.length; i += paper.columns) rows.push(rowMarkup(codes.slice(i, i + paper.columns), paper, true));
   return `<!doctype html><html><head><meta charset="utf-8"><title>Reward stickers 50x50</title><style>
     @page { size: ${pw}mm ${ph}mm; margin: 0; }
     * { box-sizing: border-box; }
