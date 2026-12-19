@@ -5,12 +5,14 @@ import type { ProductCatalogItem, Role } from '../types';
 // The backend should enforce the same rules server-side (never trust this
 // client map alone) — treat it as UI convenience, not the security boundary.
 export const ROLE_TABS: Record<Role, string[]> = {
-  admin: ['mfg', 'wh', 'dash', 'acc'],
+  admin: ['mfg', 'wh', 'dash', 'rewards','acc'],
   warehouse: ['wh'],
   dealer: ['crm', 'portal'],
   salesrep: ['sales'],
   customer: ['verify'],
 };
+
+
 
 export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Manufacturer / Admin',
@@ -36,6 +38,7 @@ export const TAB_META: TabMeta[] = [
   { key: 'acc', num: '06', label: 'Accessories', path: '/accessories' },
   { key: 'portal', num: '07', label: 'Dealer Portal', path: '/dealer-portal' },
   { key: 'sales', num: '08', label: 'Sales Team', path: '/sales-team' },
+  { key: 'rewards', num: '09', label: 'Painter Rewards', path: '/painter-rewards' }, 
 ];
 
 export interface JourneyStage {

@@ -1,26 +1,33 @@
-import { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import ProtectedRoute from './routes/ProtectedRoute';
-import ErrorBoundary from './components/ErrorBoundary';
-import { ROLE_HOME } from './lib/constants';
+import { Suspense, lazy } from "react";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import ProtectedRoute from "./routes/ProtectedRoute";
+import ErrorBoundary from "./components/ErrorBoundary";
+import { ROLE_HOME } from "./lib/constants";
 
 // Route-level code splitting: each page ships as its own chunk and is only
 // fetched when the user actually navigates there, instead of one big bundle
 // with e.g. the Manufacturing page's QR/Excel libraries loaded up front for
 // a customer who only ever visits /verify.
-const LoginPage = lazy(() => import('./pages/LoginPage'));
-const RegisterPage = lazy(() => import('./pages/RegisterPage'));
-const ManufacturingPage = lazy(() => import('./pages/manufacturing/ManufacturingPage'));
-const WarehousePage = lazy(() => import('./pages/warehouse/WarehousePage'));
-const DealerSalePage = lazy(() => import('./pages/crm/DealerSalePage'));
-const VerifyPage = lazy(() => import('./pages/verify/VerifyPage'));
-const DashboardPage = lazy(() => import('./pages/dashboard/DashboardPage'));
-const AccessoriesPage = lazy(() => import('./pages/accessories/AccessoriesPage'));
-const DealerPortalPage = lazy(() => import('./pages/portal/DealerPortalPage'));
-const SalesTeamPage = lazy(() => import('./pages/sales/SalesTeamPage'));
-const MyRewardsPage = lazy(() => import('./pages/painter/MyRewardsPage'));
-const RewardRedeemPage = lazy(() => import('./pages/painter/RewardRedeemPage'));
+const LoginPage = lazy(() => import("./pages/LoginPage"));
+const RegisterPage = lazy(() => import("./pages/RegisterPage"));
+const ManufacturingPage = lazy(
+  () => import("./pages/manufacturing/ManufacturingPage"),
+);
+const WarehousePage = lazy(() => import("./pages/warehouse/WarehousePage"));
+const DealerSalePage = lazy(() => import("./pages/crm/DealerSalePage"));
+const VerifyPage = lazy(() => import("./pages/verify/VerifyPage"));
+const DashboardPage = lazy(() => import("./pages/dashboard/DashboardPage"));
+const AccessoriesPage = lazy(
+  () => import("./pages/accessories/AccessoriesPage"),
+);
+const DealerPortalPage = lazy(() => import("./pages/portal/DealerPortalPage"));
+const SalesTeamPage = lazy(() => import("./pages/sales/SalesTeamPage"));
+const MyRewardsPage = lazy(() => import("./pages/painter/MyRewardsPage"));
+const RewardRedeemPage = lazy(() => import("./pages/painter/RewardRedeemPage"));
+const PainterRewardsPage = lazy(
+  () => import("./pages/rewards/PainterRewardsPage"),
+);
 
 function RouteFallback() {
   return (
@@ -34,7 +41,7 @@ function RootRedirect() {
   const { user, initializing } = useAuth();
   if (initializing) return <RouteFallback />;
   if (!user) return <Navigate to="/login" replace />;
-  return <Navigate to={ROLE_HOME[user.role] || '/login'} replace />;
+  return <Navigate to={ROLE_HOME[user.role] || "/login"} replace />;
 }
 
 export default function App() {
@@ -51,7 +58,7 @@ export default function App() {
               <Route
                 path="/manufacturing"
                 element={
-                  <ProtectedRoute roles={['admin']}>
+                  <ProtectedRoute roles={["admin"]}>
                     <ManufacturingPage />
                   </ProtectedRoute>
                 }
@@ -59,7 +66,7 @@ export default function App() {
               <Route
                 path="/warehouse"
                 element={
-                  <ProtectedRoute roles={['admin', 'warehouse']}>
+                  <ProtectedRoute roles={["admin", "warehouse"]}>
                     <WarehousePage />
                   </ProtectedRoute>
                 }
@@ -67,7 +74,7 @@ export default function App() {
               <Route
                 path="/dealer-sale"
                 element={
-                  <ProtectedRoute roles={['dealer']}>
+                  <ProtectedRoute roles={["dealer"]}>
                     <DealerSalePage />
                   </ProtectedRoute>
                 }
@@ -84,15 +91,23 @@ export default function App() {
               <Route
                 path="/dashboard"
                 element={
-                  <ProtectedRoute roles={['admin']}>
+                  <ProtectedRoute roles={["admin"]}>
                     <DashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/painter-rewards"
+                element={
+                  <ProtectedRoute roles={["admin"]}>
+                    <PainterRewardsPage />
                   </ProtectedRoute>
                 }
               />
               <Route
                 path="/accessories"
                 element={
-                  <ProtectedRoute roles={['admin']}>
+                  <ProtectedRoute roles={["admin"]}>
                     <AccessoriesPage />
                   </ProtectedRoute>
                 }
@@ -100,7 +115,7 @@ export default function App() {
               <Route
                 path="/dealer-portal"
                 element={
-                  <ProtectedRoute roles={['dealer']}>
+                  <ProtectedRoute roles={["dealer"]}>
                     <DealerPortalPage />
                   </ProtectedRoute>
                 }
@@ -108,7 +123,7 @@ export default function App() {
               <Route
                 path="/sales-team"
                 element={
-                  <ProtectedRoute roles={['salesrep']}>
+                  <ProtectedRoute roles={["salesrep"]}>
                     <SalesTeamPage />
                   </ProtectedRoute>
                 }

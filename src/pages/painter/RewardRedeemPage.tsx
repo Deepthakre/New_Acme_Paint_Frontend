@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import PageShell from '../../components/layout/PageShell';
+// import PageShell from '../../components/layout/PageShell';
+import PainterShell from '../../components/layout/PainterShell';
 import { Panel, Flash } from '../../components/ui/Misc';
 import { Field, TextInput } from '../../components/ui/Field';
 import Button, { LinkButton } from '../../components/ui/Button';
@@ -113,7 +114,7 @@ export default function RewardRedeemPage() {
     const paid = result.status === 'PAID';
     const failed = result.status === 'FAILED';
     return (
-      <PageShell>
+      <PainterShell>
         <Panel title={failed ? 'Payment did not go through' : paid ? '✓ Reward sent!' : '✓ Reward on its way!'} subtitle={`${result.size} bucket · ${formatPaise(result.amountPaise)}`}>
           <Flash kind="err">{error}</Flash>
           <div className={`p-5 rounded-xl border mb-5 bg-white ${failed ? 'border-red' : 'border-green'}`}>
@@ -132,24 +133,24 @@ export default function RewardRedeemPage() {
             <Button variant="blue" onClick={again}>Claim another bucket</Button>
           </div>
         </Panel>
-      </PageShell>
+      </PainterShell>
     );
   }
 
   // ------------------------------------------------------------------ not verified yet
   if (!session) {
     return (
-      <PageShell>
+     <PainterShell>
         {error && <Flash kind="err">{error}</Flash>}
         {codeParam && <Flash kind="ok">Reward sticker detected. Verify your mobile number to claim it.</Flash>}
         <PainterVerify intro="Verify your mobile number to claim your cash reward. It takes less than a minute." onVerified={(s) => { setSession(s); setError(''); }} />
-      </PageShell>
+      </PainterShell>
     );
   }
 
   // ------------------------------------------------------------------ verified: details + claim
   return (
-    <PageShell>
+    <PainterShell>
       <Panel title="🎨 Claim your cash reward · इनाम पाएँ" subtitle="The money is sent straight to your UPI ID - automatically.">
         <Flash kind="err">{error}</Flash>
         <div className="text-sm mb-4 p-3 rounded-lg border border-line bg-white">
@@ -203,6 +204,6 @@ export default function RewardRedeemPage() {
           </div>
         )}
       </Panel>
-    </PageShell>
+   </PainterShell>
   );
 }

@@ -4,12 +4,13 @@ import { useAuth } from '../../context/AuthContext';
 import { ROLE_TABS, ROLE_LABELS, TAB_META } from '../../lib/constants';
 import {
   IconFactory, IconWarehouse, IconStorefront, IconShieldCheck, IconGauge,
-  IconBoxes, IconClipboardList, IconUsers, IconLogOut, IconDroplet, IconX,
+  IconBoxes, IconClipboardList, IconUsers, IconLogOut, IconDroplet, IconX,IconQrCode,
 } from '../ui/Icons';
 
 const TAB_ICONS: Record<string, (props: { className?: string }) => ReactNode> = {
   mfg: IconFactory, wh: IconWarehouse, crm: IconStorefront, verify: IconShieldCheck,
   dash: IconGauge, acc: IconBoxes, portal: IconClipboardList, sales: IconUsers,
+  rewards: IconQrCode,
 };
 
 export default function TopBar() {

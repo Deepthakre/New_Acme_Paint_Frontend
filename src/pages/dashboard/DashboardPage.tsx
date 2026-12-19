@@ -10,7 +10,8 @@ import { downloadAdminReport } from '../../lib/adminExport';
 import { STATUS_LABELS } from '../../lib/constants';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import type { DashboardStats, DealerPaymentStatusRow, DealerProfile, DealerPurchaseHistory, LedgerEntry, Order, Product,ProductStatus  } from '../../types';
-import RewardsAdminPanel from './RewardsAdminPanel';
+// import RewardsAdminPanel from './RewardsAdminPanel';
+
 export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   // const [log, setLog] = useState<Product[]>([]);
@@ -122,7 +123,7 @@ export default function DashboardPage() {
 
       <DealerHistoryLookup dealerNames={dealerNames} />
 
-    <RewardsAdminPanel />
+    {/* <RewardsAdminPanel /> */}
 
       <Panel title="⚠ Shortage Report" subtitle="Dispatched but never confirmed received.">
         <br />

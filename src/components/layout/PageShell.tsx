@@ -16,6 +16,7 @@ export default function PageShell({ children }: { children: ReactNode }) {
     Accessories: 'Tools, brushes, rollers and accessory inventory',
     'Dealer Portal': 'Orders, purchase history, billing and vouchers',
     'Sales Team': 'Dealer order booking, targets and purchase history',
+    'Painter Rewards': 'Reward stickers, rates, claims and automatic UPI payouts to painters',
   };
 
   return (
