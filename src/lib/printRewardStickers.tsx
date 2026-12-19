@@ -47,7 +47,7 @@ export const isStickerPaperValid = (p: StickerPaper): boolean =>
 export function stickerMarkup(c: PrintableBarcode, rotate: 0 | 90 | 270 = 0): string {
   const svg = renderToStaticMarkup(<QRCodeSVG value={rewardUrl(c.code)} size={256} level="M" includeMargin />);
   // The 50 x 50 box is square, so turning it about its centre keeps its place in the row.
-  const upright = rotate ? ` style="transform:rotate(${rotate}deg);transform-origin:50% 50%;"` : '';
+  const upright = rotate ? ` style="transform:rotate(${rotate}deg);"` : '';
   return `<div class="s"${upright}>
     <div class="h">${esc(STICKER_TITLE)}</div>
     <div class="qr">${svg}</div>
@@ -75,7 +75,7 @@ export const ROTATE_BOX_HEIGHT_MM = 102;
  */
 export function rowWrapStyle(paper: StickerPaper): string {
   const R = rowWidthMm(paper);
-  return `width:${R}mm;height:${STICKER_SIZE_MM}mm;transform:rotate(90deg);transform-origin:${R / 2}mm ${ROTATE_BOX_HEIGHT_MM / 2}mm;`;
+  return `width:${R}mm;height:${STICKER_SIZE_MM}mm;transform:rotate(90deg);`;
 }
 
 /** One roll row (1 or 2 stickers). Plain flex row, no width or rotation here: the parent div has those. */
@@ -83,7 +83,7 @@ function rowMarkup(chunk: PrintableBarcode[], paper: StickerPaper): string {
   const R = rowWidthMm(paper);
   const used = paper.columns * STICKER_SIZE_MM + (paper.columns - 1) * STICKER_GAP_MM;
   const side = Math.max(0, (R - used) / 2);
-  return `<div class="label-row" style="width:100%;height:0mm;padding-left:${side}mm;display:flex;align-items:flex-start;gap:${STICKER_GAP_MM}mm;overflow:hidden;">${chunk.map((c) => stickerMarkup(c, paper.rotate)).join('')}</div>`;
+  return `<div class="label-row" style="width:100%;height:50mm;padding-left:${side}mm;display:flex;align-items:flex-start;gap:${STICKER_GAP_MM}mm;overflow:hidden;">${chunk.map((c) => stickerMarkup(c, paper.rotate)).join('')}</div>`;
 }
 
 /** Preview: the first roll row, to be placed inside the rotated parent div (see rowWrapStyle). */
