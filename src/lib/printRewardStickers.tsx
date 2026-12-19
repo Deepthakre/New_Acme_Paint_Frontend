@@ -62,40 +62,40 @@ export const STICKER_CSS = `
   .s .t { font-size: 3mm; font-style: italic; text-align: center; line-height: 1; }
 `;
 
-/** One roll row (1 or 2 stickers) on its own page, rotated as chosen. All styles are inline so it prints and previews the same. */
-function rowPage(chunk: PrintableBarcode[], paper: StickerPaper, pageBreak: boolean): string {
+/**
+ * One roll row (1 or 2 stickers). Same structure as the Manufacturing page (.label-row): a flex row exactly
+ * as wide as the roll and 50 mm tall, stickers side by side with a 2 mm gap. Base styles are inline so the
+ * on-screen preview looks the same as the print.
+ */
+function rowMarkup(chunk: PrintableBarcode[], paper: StickerPaper): string {
   const R = rowWidthMm(paper);
-  const [pw, ph] = pageSizeMm(paper);
   const used = paper.columns * STICKER_SIZE_MM + (paper.columns - 1) * STICKER_GAP_MM;
   const side = Math.max(0, (R - used) / 2);
-  const brk = pageBreak ? 'page-break-after:always;break-after:page;' : '';
-  return `<div style="position:relative;width:${pw}mm;height:${ph}mm;overflow:hidden;page-break-inside:avoid;break-inside:avoid;${brk}">
-    <div style="position:absolute;top:0;left:0;width:${R}mm;height:${STICKER_SIZE_MM}mm;padding-left:${side}mm;display:flex;flex-flow:row nowrap;justify-content:flex-start;gap:${STICKER_GAP_MM}mm;">${chunk.map((c) => stickerMarkup(c, paper.rotate)).join('')}</div>
-  </div>`;
+  return `<div class="label-row" style="width:${R}mm;height:${STICKER_SIZE_MM}mm;padding-left:${side}mm;display:flex;flex-flow:row nowrap;justify-content:flex-start;align-items:flex-start;gap:${STICKER_GAP_MM}mm;overflow:hidden;">${chunk.map((c) => stickerMarkup(c, paper.rotate)).join('')}</div>`;
 }
 
-/** Preview: the first roll row exactly as it prints (including rotation). */
+/** Preview: the first roll row exactly as it prints. */
 export function stickerRowPreview(codes: PrintableBarcode[], paper: StickerPaper): string {
-  return rowPage(codes.slice(0, paper.columns), paper, false);
+  return rowMarkup(codes.slice(0, paper.columns), paper);
 }
 
 /**
- * Full print document. One roll ROW per page, same idea as the Manufacturing page.
- * Page = (2 x 50 + 2 gap, up to 108 mm) x 50 mm; always a horizontal row; the stickers inside can be rotated 90/270.
- * With an odd number of stickers the last row holds a single sticker in the left position.
+ * Full print document, built like the Manufacturing page's label sheet: @page = one roll row
+ * (roll width x 50 mm), one .label-row per page. With an odd number of stickers the last row holds one
+ * sticker in the left position.
  */
 export function buildStickersHtml(codes: PrintableBarcode[], paper: StickerPaper): string {
   const [pw, ph] = pageSizeMm(paper);
-  const pages: string[] = [];
-  for (let i = 0; i < codes.length; i += paper.columns) {
-    pages.push(rowPage(codes.slice(i, i + paper.columns), paper, i + paper.columns < codes.length));
-  }
+  const rows: string[] = [];
+  for (let i = 0; i < codes.length; i += paper.columns) rows.push(rowMarkup(codes.slice(i, i + paper.columns), paper));
   return `<!doctype html><html><head><meta charset="utf-8"><title>Reward stickers 50x50</title><style>
     @page { size: ${pw}mm ${ph}mm; margin: 0; }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; width: ${pw}mm; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     ${STICKER_CSS}
-  </style></head><body>${pages.join('')}</body></html>`;
+    .label-row { page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid; }
+    .label-row:last-child { page-break-after: auto; break-after: auto; }
+  </style></head><body>${rows.join('')}</body></html>`;
 }
 
 /**
@@ -126,7 +126,7 @@ export function printRewardStickers(codes: PrintableBarcode[], paper: StickerPap
   setTimeout(() => {
     win.focus();
     win.print();
-  }, 400);
+  }, 150);
 }
 
 /** CSV for a print vendor: serial, size, code, url. */
