@@ -218,7 +218,7 @@ function GenerateTab({ onChange }: { onChange: () => void }) {
           <div className="flex gap-6 flex-wrap items-start">
             <div>
               <style>{STICKER_CSS}</style>
-              <div className="border border-dashed border-line inline-block" dangerouslySetInnerHTML={{ __html: stickerRowPreview(fresh.codes, paper) }} />
+              <div className="border border-dashed border-line inline-block" style={{ width: `${pageSizeMm(paper)[0]}mm`, height: '50mm', transform: 'rotate(90deg)', transformOrigin: 'center', margin: `${(pageSizeMm(paper)[0] - 50) / 2}mm` }} dangerouslySetInnerHTML={{ __html: stickerRowPreview(fresh.codes, paper) }} />
               <div className="text-[11px] text-ink-soft mt-1">Preview of the first roll row (each sticker 50 × 50 mm, {paper.columns} across)</div>
             </div>
             <div className="grid gap-3 max-w-sm">

@@ -63,33 +63,30 @@ export const STICKER_CSS = `
 `;
 
 /**
- * One roll row (1 or 2 stickers). Same structure as the Manufacturing page (.label-row): a flex row exactly
- * as wide as the roll and 50 mm tall, stickers side by side with a 2 mm gap. Base styles are inline so the
- * on-screen preview looks the same as the print.
- */
-/**
- * Height (mm) of the box the row is rotated inside. 102 mm keeps the rotated sticker pair exactly where it
- * was positioned with the old "height:102mm" setting. Change only this number to shift the rotated layout.
+ * Height (mm) of the box the rotated row turns inside. 102 mm keeps the rotated sticker pair where the old
+ * "height:102mm" setting put it. Change only this number to shift the rotated layout.
  */
 export const ROTATE_BOX_HEIGHT_MM = 102;
 
 /**
- * forPrint = true: the row's LAYOUT height is exactly one page (50 mm), so the browser gives every row its own
- * page and never skips one. The 102 mm rotation geometry is kept through transform-origin instead of a 102 mm
- * tall box (a transform never changes layout, a tall box does - that is what pushed every 2nd row to a blank page).
- * forPrint = false: on-screen preview, uses the full rotate box so nothing overlaps the page UI.
+ * Inline style for the PARENT of a .label-row: carries the width and the 90deg rotation. Its layout height is
+ * exactly one page row (50 mm), so a rotation never makes the browser add a blank page. The pivot is set with
+ * transform-origin so the rotated position equals a 102 mm tall box.
  */
-function rowMarkup(chunk: PrintableBarcode[], paper: StickerPaper, forPrint = false): string {
+export function rowWrapStyle(paper: StickerPaper): string {
+  const R = rowWidthMm(paper);
+  return `width:${R}mm;height:${STICKER_SIZE_MM}mm;transform:rotate(90deg);transform-origin:${R / 2}mm ${ROTATE_BOX_HEIGHT_MM / 2}mm;`;
+}
+
+/** One roll row (1 or 2 stickers). Plain flex row, no width or rotation here: the parent div has those. */
+function rowMarkup(chunk: PrintableBarcode[], paper: StickerPaper): string {
   const R = rowWidthMm(paper);
   const used = paper.columns * STICKER_SIZE_MM + (paper.columns - 1) * STICKER_GAP_MM;
   const side = Math.max(0, (R - used) / 2);
-  // Stickers are top-aligned, so rotating about the centre of a R x 102 box == rotating about (R/2, 102/2) here.
-  const origin = `${R / 2}mm ${ROTATE_BOX_HEIGHT_MM / 2}mm`;
-  const tOrigin = forPrint ? origin : '50% 50%';
-  return `<div class="label-row" style="width:50mm;height:50mm;padding-left:${side}mm;display:flex;flex-flow:row nowrap;justify-content:flex-start;align-items:flex-start;gap:${STICKER_GAP_MM}mm;overflow:hidden;transform:rotate(90deg);transform-origin:${tOrigin};">${chunk.map((c) => stickerMarkup(c, paper.rotate)).join('')}</div>`;
+  return `<div class="label-row" style="width:100%;height:${STICKER_SIZE_MM}mm;padding-left:${side}mm;display:flex;flex-flow:row nowrap;justify-content:flex-start;align-items:flex-start;gap:${STICKER_GAP_MM}mm;overflow:hidden;">${chunk.map((c) => stickerMarkup(c, paper.rotate)).join('')}</div>`;
 }
 
-/** Preview: the first roll row exactly as it prints. */
+/** Preview: the first roll row, to be placed inside the rotated parent div (see rowWrapStyle). */
 export function stickerRowPreview(codes: PrintableBarcode[], paper: StickerPaper): string {
   return rowMarkup(codes.slice(0, paper.columns), paper);
 }
@@ -102,14 +99,14 @@ export function stickerRowPreview(codes: PrintableBarcode[], paper: StickerPaper
 export function buildStickersHtml(codes: PrintableBarcode[], paper: StickerPaper): string {
   const [pw, ph] = pageSizeMm(paper);
   const rows: string[] = [];
-  for (let i = 0; i < codes.length; i += paper.columns) rows.push(rowMarkup(codes.slice(i, i + paper.columns), paper, true));
+  for (let i = 0; i < codes.length; i += paper.columns) rows.push(`<div class="row-wrap" style="${rowWrapStyle(paper)}">${rowMarkup(codes.slice(i, i + paper.columns), paper)}</div>`);
   return `<!doctype html><html><head><meta charset="utf-8"><title>Reward stickers 50x50</title><style>
     @page { size: ${pw}mm ${ph}mm; margin: 0; }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     ${STICKER_CSS}
-    .label-row { page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid; }
-    .label-row:last-child { page-break-after: auto; break-after: auto; }
+    .row-wrap { page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid; }
+    .row-wrap:last-child { page-break-after: auto; break-after: auto; }
   </style></head><body>${rows.join('')}</body></html>`;
 }
 
