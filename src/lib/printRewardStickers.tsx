@@ -29,9 +29,17 @@ export interface StickerPaper {
   columns: 1 | 2;
   /** Usable roll width in mm. Only used for 2 across (102 to 108 mm). */
   rollWidth: number;
+  /** Rotates the whole row of stickers (clockwise degrees). 0 = normal. */
+  rotate: 0 | 90 | 180 | 270;
 }
 
-export const DEFAULT_STICKER_PAPER: StickerPaper = { columns: 2, rollWidth: 102 };
+export const DEFAULT_STICKER_PAPER: StickerPaper = { columns: 2, rollWidth: 102, rotate: 0 };
+
+/** Width of one unrotated roll row in mm. */
+export const rowWidthMm = (p: StickerPaper): number => (p.columns === 2 ? p.rollWidth : STICKER_SIZE_MM);
+/** Page size [width, height] in mm after rotation. This is the paper size to select in the printer driver. */
+export const pageSizeMm = (p: StickerPaper): [number, number] =>
+  p.rotate === 90 || p.rotate === 270 ? [STICKER_SIZE_MM, rowWidthMm(p)] : [rowWidthMm(p), STICKER_SIZE_MM];
 export const minRollWidth = (): number => STICKER_SIZE_MM * 2 + STICKER_GAP_MM; // 102 mm
 export const isStickerPaperValid = (p: StickerPaper): boolean =>
   p.columns === 1 || (Number.isFinite(p.rollWidth) && p.rollWidth >= minRollWidth() && p.rollWidth <= MAX_ROLL_WIDTH_MM);
@@ -53,32 +61,45 @@ export const STICKER_CSS = `
   .s .t { font-size: 3mm; font-style: italic; text-align: center; line-height: 1; }
 `;
 
-/** Preview markup: the first row of the roll exactly as it prints (1 or 2 stickers across). */
+/** One roll row (1 or 2 stickers) on its own page, rotated as chosen. All styles are inline so it prints and previews the same. */
+function rowPage(chunk: PrintableBarcode[], paper: StickerPaper, pageBreak: boolean): string {
+  const R = rowWidthMm(paper);
+  const [pw, ph] = pageSizeMm(paper);
+  const used = paper.columns * STICKER_SIZE_MM + (paper.columns - 1) * STICKER_GAP_MM;
+  const side = Math.max(0, (R - used) / 2);
+  const transform =
+    paper.rotate === 90 ? `transform:translateX(${STICKER_SIZE_MM}mm) rotate(90deg);`
+    : paper.rotate === 270 ? `transform:translateY(${R}mm) rotate(270deg);`
+    : paper.rotate === 180 ? `transform:translate(${R}mm,${STICKER_SIZE_MM}mm) rotate(180deg);`
+    : '';
+  const brk = pageBreak ? 'page-break-after:always;break-after:page;' : '';
+  return `<div style="position:relative;width:${pw}mm;height:${ph}mm;overflow:hidden;page-break-inside:avoid;break-inside:avoid;${brk}">
+    <div style="position:absolute;top:0;left:0;width:${R}mm;height:${STICKER_SIZE_MM}mm;padding-left:${side}mm;display:flex;flex-flow:row nowrap;justify-content:flex-start;gap:${STICKER_GAP_MM}mm;transform-origin:0 0;${transform}">${chunk.map(stickerMarkup).join('')}</div>
+  </div>`;
+}
+
+/** Preview: the first roll row exactly as it prints (including rotation). */
 export function stickerRowPreview(codes: PrintableBarcode[], paper: StickerPaper): string {
-  return `<div style="display:flex;gap:${STICKER_GAP_MM}mm;">${codes.slice(0, paper.columns).map(stickerMarkup).join('')}</div>`;
+  return rowPage(codes.slice(0, paper.columns), paper, false);
 }
 
 /**
- * Full print document. One roll ROW per page: page = (2 x 50 + 2 gap, up to 108 mm) wide x 50 mm tall,
- * the same way the Manufacturing page prints its 50 x 50 mm labels. With an odd number of stickers
- * the last row holds a single sticker in the left position.
+ * Full print document. One roll ROW per page, same idea as the Manufacturing page.
+ * Unrotated page = (2 x 50 + 2 gap, up to 108 mm) x 50 mm; rotated 90/270 the page is 50 mm x that width.
+ * With an odd number of stickers the last row holds a single sticker in the left position.
  */
 export function buildStickersHtml(codes: PrintableBarcode[], paper: StickerPaper): string {
-  const pageWidth = paper.columns === 2 ? paper.rollWidth : STICKER_SIZE_MM;
-  const usedWidth = paper.columns * STICKER_SIZE_MM + (paper.columns - 1) * STICKER_GAP_MM;
-  const sideMargin = Math.max(0, (pageWidth - usedWidth) / 2);
-  const rows: string[] = [];
+  const [pw, ph] = pageSizeMm(paper);
+  const pages: string[] = [];
   for (let i = 0; i < codes.length; i += paper.columns) {
-    rows.push(`<div class="row">${codes.slice(i, i + paper.columns).map(stickerMarkup).join('')}</div>`);
+    pages.push(rowPage(codes.slice(i, i + paper.columns), paper, i + paper.columns < codes.length));
   }
   return `<!doctype html><html><head><meta charset="utf-8"><title>Reward stickers 50x50</title><style>
-    @page { size: ${pageWidth}mm ${STICKER_SIZE_MM}mm; margin: 0; }
+    @page { size: ${pw}mm ${ph}mm; margin: 0; }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; width: ${pageWidth}mm; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    html, body { margin: 0; padding: 0; width: ${pw}mm; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     ${STICKER_CSS}
-    .row { width: ${pageWidth}mm; height: ${STICKER_SIZE_MM}mm; padding-left: ${sideMargin}mm; display: flex; flex-flow: row nowrap; justify-content: flex-start; gap: ${STICKER_GAP_MM}mm; overflow: hidden; page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid; }
-    .row:last-child { page-break-after: auto; break-after: auto; }
-  </style></head><body>${rows.join('')}</body></html>`;
+  </style></head><body>${pages.join('')}</body></html>`;
 }
 
 /**

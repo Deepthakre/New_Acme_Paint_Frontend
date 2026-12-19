@@ -4,7 +4,7 @@ import { Field, TextInput, Select } from '../../components/ui/Field';
 import Button, { LinkButton } from '../../components/ui/Button';
 import StatusPill from '../../components/ui/StatusPill';
 import * as api from '../../lib/apiClient';
-import { barcodesCsv, DEFAULT_STICKER_PAPER, downloadText, isLocalUrl, isStickerPaperValid, MAX_ROLL_WIDTH_MM, minRollWidth, printRewardStickers, publicBaseUrl, STICKER_CSS, stickerRowPreview, type StickerPaper } from '../../lib/printRewardStickers';
+import { barcodesCsv, DEFAULT_STICKER_PAPER, downloadText, isLocalUrl, isStickerPaperValid, MAX_ROLL_WIDTH_MM, minRollWidth, pageSizeMm, printRewardStickers, publicBaseUrl, STICKER_CSS, stickerRowPreview, type StickerPaper } from '../../lib/printRewardStickers';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { SIZE_OPTIONS } from '../../lib/constants';
 import { formatPaise, type BarcodeRun, type GenerateBarcodesResult, type PainterAdminRow, type RewardClaimRow, type RewardRate, type RewardStats } from '../../types';
@@ -236,10 +236,19 @@ function GenerateTab({ onChange }: { onChange: () => void }) {
                   </Field>
                 )}
               </div>
+              <div className="flex flex-col gap-2">
+                <span className="text-xs text-ink-soft">Rotate sticker row</span>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Rotate sticker row">
+                  {([0, 90, 180, 270] as const).map((deg) => (
+                    <button key={deg} type="button" aria-pressed={paper.rotate === deg} onClick={() => setPaper({ ...paper, rotate: deg })}
+                      className={`rounded-md border px-3 py-2 text-xs font-semibold ${paper.rotate === deg ? 'border-teal bg-teal-soft text-teal' : 'border-line bg-white text-ink-soft'}`}>{deg === 0 ? 'Normal' : `Rotate ${deg}°`}</button>
+                  ))}
+                </div>
+              </div>
               <Button variant="blue" disabled={!isStickerPaperValid(paper)} onClick={() => printRewardStickers(fresh.codes, paper)}>Print {fresh.generated} stickers (50×50 mm, {paper.columns} across)</Button>
               <Button variant="violet" onClick={() => printRewardStickers(fresh.codes.slice(0, paper.columns), paper)} disabled={!isStickerPaperValid(paper)}>Test print (1 row)</Button>
               <Button variant="violet" onClick={() => downloadText(`reward-stickers-${fresh.label}.csv`, barcodesCsv(fresh.codes))}>Download CSV (for print vendor)</Button>
-              <p className="text-xs text-ink-soft">Printer: TSC TTP-244 Pro. In the print window pick the TSC driver, paper size <b>{paper.columns === 2 ? paper.rollWidth : 50} × 50 mm</b>, margins <b>None</b>, scale <b>100%</b>. One roll row (<b>{paper.columns} sticker{paper.columns > 1 ? 's' : ''}</b>) prints per label. Test-print one row and scan it with a phone before printing the whole run.</p>
+              <p className="text-xs text-ink-soft">Printer: TSC TTP-244 Pro. In the print window pick the TSC driver, paper size <b>{pageSizeMm(paper)[0]} × {pageSizeMm(paper)[1]} mm</b>, margins <b>None</b>, scale <b>100%</b>. One roll row (<b>{paper.columns} sticker{paper.columns > 1 ? 's' : ''}</b>) prints per label. Test-print one row and scan it with a phone before printing the whole run.</p>
             </div>
           </div>
         </div>
