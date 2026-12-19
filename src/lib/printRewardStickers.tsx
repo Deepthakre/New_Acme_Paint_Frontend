@@ -74,7 +74,7 @@ export function buildStickersHtml(codes: PrintableBarcode[], paper: StickerPaper
   return `<!doctype html><html><head><meta charset="utf-8"><title>Reward stickers 50x50</title><style>
     @page { size: ${pageWidth}mm ${STICKER_SIZE_MM}mm; margin: 0; }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    html, body { margin: 0; padding: 0; width: ${pageWidth}mm; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     ${STICKER_CSS}
     .row { width: ${pageWidth}mm; height: ${STICKER_SIZE_MM}mm; padding-left: ${sideMargin}mm; display: flex; flex-flow: row nowrap; justify-content: flex-start; gap: ${STICKER_GAP_MM}mm; overflow: hidden; page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid; }
     .row:last-child { page-break-after: auto; break-after: auto; }
@@ -94,22 +94,21 @@ export function printRewardStickers(codes: PrintableBarcode[], paper: StickerPap
   }
   const html = buildStickersHtml(codes, paper);
 
-  const iframe = document.createElement('iframe');
-  iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
-  document.body.appendChild(iframe);
-  const doc = iframe.contentDocument;
-  const win = iframe.contentWindow;
-  if (!doc || !win) {
-    iframe.remove();
+  // Same method as the Manufacturing page: a real print window honors the @page size (102 x 50 mm),
+  // so both stickers of a row stay side by side on one label. A hidden iframe ignores it.
+  const win = window.open('', '_blank', 'width=900,height=700');
+  if (!win) {
+    window.alert('Your browser blocked the print window. Allow pop-ups for this app and try again.');
     return;
   }
+  const doc = win.document;
+  win.addEventListener('afterprint', () => win.close(), { once: true });
   doc.open();
   doc.write(html);
   doc.close();
   setTimeout(() => {
     win.focus();
     win.print();
-    setTimeout(() => iframe.remove(), 2000);
   }, 400);
 }
 
