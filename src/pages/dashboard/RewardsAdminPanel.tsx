@@ -26,6 +26,7 @@ export default function RewardsAdminPanel() {
     <Panel title="🎨 Painter Rewards — sticker barcode → automatic UPI payment" subtitle="Print the reward sticker (50×50 mm), put it inside the bucket. When the painter scans it and enters name, mobile OTP, city and UPI ID, the reward amount for that bucket size is paid to the UPI ID automatically.">
       <Flash kind="err">{error}</Flash>
       {stats?.provider === 'mock' && <Flash kind="err">Payment mode is MOCK (testing). No real money is sent. Set PAYOUT_PROVIDER=razorpay on the server for live payments.</Flash>}
+      {stats?.testMode && <Flash kind="ok">Payment mode is RAZORPAY TEST (sandbox). No real money is sent. Payouts stay “Processing” until you change their status in the RazorpayX test dashboard.</Flash>}
       {stats && stats.needsReview > 0 && <Flash kind="err">{stats.needsReview} payment(s) could not reach the payment gateway after many tries — open “Claims &amp; payouts” and press Retry.</Flash>}
       {stats && (
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">

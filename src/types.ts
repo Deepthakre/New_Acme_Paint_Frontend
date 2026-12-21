@@ -472,5 +472,6 @@ export interface RewardStats {
   paid: { count: number; totalPaise: number };
   inProgress: { count: number; totalPaise: number };
   failed: { count: number; totalPaise: number };
+  testMode?: boolean;
   needsReview: number;
 }
