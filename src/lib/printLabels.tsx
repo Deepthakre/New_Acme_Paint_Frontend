@@ -114,8 +114,21 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
     rows.push(`<div class="label-row">${labelMarkup.slice(index, index + paper.columns).join('')}</div>`);
   }
 
+  const compactSheetHeight = isCompactSquare
+    ? (paper.columns === 2 ? Math.ceil(labels.length / 2) * height : labels.length * height)
+    : height;
+  const compactBody = isCompactSquare
+    ? (paper.columns === 2
+      ? `<div class="print-small-sheet">${labelMarkup.join('')}</div>`
+      : `<div class="print-single-sheet">${labelMarkup.join('')}</div>`)
+    : rows.join('');
+  const printPageHeight = isCompactSquare
+    ? (paper.columns === 2 ? compactSheetHeight : height)
+    : height;
+  const printPageWidth = isCompactSquare && paper.columns === 1 ? width : pageWidth;
+
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Labels</title><style>
-    @page { size: ${pageWidth}mm ${height}mm; margin: 0; }
+    @page { size: ${printPageWidth}mm ${printPageHeight}mm; margin: 0; }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
@@ -129,6 +142,18 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
       page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid;
     }
     .label-row:last-child { page-break-after: auto; break-after: auto; }
+    ${isCompactSquare ? `
+    .print-small-sheet {
+      display: grid; direction: ltr; grid-template-columns: repeat(2, ${width}mm);
+      grid-auto-rows: ${height}mm; column-gap: 2mm; row-gap: 0;
+      width: ${pageWidth}mm; height: ${compactSheetHeight}mm;
+      overflow: hidden; break-inside: avoid; page-break-inside: avoid;
+    }
+    .print-single-sheet { display: block; width: ${width}mm; }
+    .print-single-sheet .label { break-after: page; page-break-after: always; }
+    .print-single-sheet .label:last-child { break-after: auto; page-break-after: auto; }
+    .compact-square { border: .2mm solid #888; box-sizing: border-box; }
+    ` : ''}
     .label {
       position: relative; width: ${width}mm; height: ${height}mm; padding: ${padY}mm ${padX}mm;
       flex: 0 0 ${width}mm;
@@ -190,7 +215,7 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
     .k { font-weight: 700; }
     .v { font-weight: 400; }
     .foot { margin-top: 1mm; padding-top: 0.8mm; border-top: 0.2mm solid #000; }
-  </style></head><body>${rows.join('')}</body></html>`;
+  </style></head><body>${compactBody}</body></html>`;
 
   return html;
 }
