@@ -77,7 +77,8 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
   const isProductLabel = width === 100 && (height === 70 || height === 100);
   const isLandscape = width > height;
   const rotateDesign = paper.rotate && isProductLabel;
-  const rotatedBoxWidth = height;
+  const printLabelHeight = isLargeSquare ? 70 : height;
+  const rotatedBoxWidth = printLabelHeight;
   const rotatedBoxHeight = width;
   const padding = isCompactSquare ? 1 : isProductLabel ? 1.5 : 2;
   const padX = padding;
@@ -130,7 +131,7 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
     : rows.join('');
   const printPageHeight = isCompactSquare
     ? (paper.columns === 2 ? compactSheetHeight : height)
-    : height;
+    : printLabelHeight;
   const printPageWidth = isCompactSquare && paper.columns === 1 ? width : pageWidth;
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Labels</title><style>
@@ -143,7 +144,7 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
       print-color-adjust: exact;
     }
     .label-row {
-      width: ${pageWidth}mm; height: ${height}mm; display:flex; flex-flow:row nowrap; gap: 2mm;
+      width: ${pageWidth}mm; height: ${printLabelHeight}mm; display:flex; flex-flow:row nowrap; gap: 2mm;
       justify-content: ${paper.columns === 2 ? 'center' : 'start'}; overflow:hidden;
       page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid;
     }
@@ -161,7 +162,7 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
     .compact-square { border: .2mm solid #888; box-sizing: border-box; }
     ` : ''}
     .label {
-      position: relative; width: ${width}mm; height: 70mm; padding: ${padY}mm ${padX}mm;
+      position: relative; width: ${width}mm; height: ${printLabelHeight}mm; padding: ${padY}mm ${padX}mm;
       flex: 0 0 ${width}mm;
       display: flex; flex-direction: ${isLandscape ? 'row' : 'column'}; align-items: flex-start; gap: ${gap}mm;
       overflow: hidden; font-family: Arial, Helvetica, sans-serif; color: #000;
@@ -228,7 +229,7 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
     .large-product .product-header { font-size:18px; }
     .large-product .product-name-box { min-height:7mm; font-size:12px; }
     .large-product .product-main { align-items:flex-start; max-height:35mm; }
-    .large-product .product-qr { flex-basis:40mm; width:40mm; height:40mm; }
+    .large-product .product-qr { flex-basis:32mm; width:32mm; height:32mm; }
     .large-product .product-details { align-self:baseline; font-size:12px; line-height:1.18; }
     .large-product .product-footer { font-size:10px !important; line-height:1; }
     .product-rotated-content {
