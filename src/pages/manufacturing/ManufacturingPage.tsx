@@ -476,7 +476,7 @@ function useLabelPaper() {
     measuredRollWidth >= minimumRollWidth &&
     measuredRollWidth <= 108
   ));
-  const canRotateDesign = width === 100 && height === 70;
+  const canRotateDesign = width === 100 && (height === 70 || height === 100);
   const paper: LabelPaper = {
     width,
     height,
@@ -507,7 +507,7 @@ function useLabelPaper() {
                 setHeightInput(String(preset.height));
                 if (preset.key === '50x50') setColumns(2);
                 if (preset.width * 2 + 2 > 108) setColumns(1);
-                if (preset.key !== '100x70') setRotateDesign(false);
+                if (!(preset.width === 100 && (preset.height === 70 || preset.height === 100))) setRotateDesign(false);
               }}
             >
               {preset.label}
@@ -582,8 +582,8 @@ function useLabelPaper() {
       </div>
       {canRotateDesign && (
         <div className="flex flex-col gap-2">
-          <span className="text-xs text-ink-soft">100 × 70 mm label orientation</span>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="100 × 70 mm label orientation">
+          <span className="text-xs text-ink-soft">{width} × {height} mm label orientation</span>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={`${width} × ${height} mm label orientation`}>
             <button
               type="button"
               className={`rounded-md border px-3 py-2 text-xs font-semibold ${!rotateDesign ? 'border-teal bg-teal-soft text-teal' : 'border-line bg-white text-ink-soft'}`}

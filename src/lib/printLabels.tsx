@@ -74,9 +74,9 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
   const pageWidth = paper.columns === 2 ? paper.rollWidth : width;
   const isCompactSquare = width === 50 && height === 50;
   const isLargeSquare = width === 100 && height === 100;
-  const isProductLabel = width === 100 && height === 70;
+  const isProductLabel = width === 100 && (height === 70 || height === 100);
   const isLandscape = width > height;
-  const rotateDesign = paper.rotate && width === 100 && height === 70;
+  const rotateDesign = paper.rotate && isProductLabel;
   const padding = isCompactSquare ? 1 : isProductLabel ? 1.5 : 2;
   const padX = padding;
   const padY = padding;
@@ -95,7 +95,7 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
         const contents = rotateDesign
           ? `<div class="rotated-content product-rotated-content">${productLabel}</div>`
           : productLabel;
-        return `<section class="label product-label-section${isCompactSquare ? ' compact-product' : ''}${rotateDesign ? ' rotated-label' : ''}">${contents}</section>`;
+        return `<section class="label product-label-section${isCompactSquare ? ' compact-product' : ''}${isLargeSquare ? ' large-product' : ''}${rotateDesign ? ' rotated-label' : ''}">${contents}</section>`;
       }
       const rowMarkup = l.rows
         .map(([k, v, pairedKey, pairedValue]) => {
@@ -174,6 +174,8 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
       transform-origin:center;
     }
     .rotated-content .info { width:auto; height:auto; flex:1; }
+    .rotated-label .product-main { gap:1mm; }
+    .rotated-label .product-qr { flex-basis:42mm; width:42mm; height:42mm; }
     .product-label-section { display:block; padding:0; border:.2mm solid #888; }
     .product-label {
       width:100%; height:100%; min-height:0; display:flex; flex-direction:column; gap:.5mm;
@@ -197,8 +199,8 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
     .product-qr { flex:0 0 ${qr}mm; width:${qr}mm; height:${qr}mm; }
     .product-qr svg { display:block; width:100%; height:100%; }
     .product-details {
-      min-width:0; flex:1 1 auto; height:100%; display:flex; flex-direction:column; justify-content:space-around;
-      overflow:hidden; font-size:10px; line-height:1.12; font-weight:800;
+      min-width:0; flex:1 1 auto; height:100%; display:flex; flex-direction:column; justify-content:flex-start;
+      gap:.4mm; overflow:hidden; font-size:10px; line-height:1.12; font-weight:800;
     }
     .product-detail { margin:0; overflow-wrap:anywhere; font-weight:800; }
     .product-qr-id { font-weight:900; }
@@ -216,10 +218,16 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
     .compact-product .product-name-box { min-height:4mm; padding:.35mm .6mm; font-size:5.2pt; }
     .compact-product .product-main { gap:.7mm; }
     .compact-product .product-qr { flex-basis:14mm; width:14mm; height:14mm; }
-    .compact-product .product-details { font-size:5pt; line-height:1.04; }
+    .compact-product .product-details { gap:.15mm; font-size:5pt; line-height:1.04; }
     .compact-product .product-footer { font-size:4.2pt !important; line-height:1.04; }
     .compact-product .product-address { margin-top:.15mm; }
     .compact-product .product-contacts { column-gap:1mm; row-gap:0; }
+    .large-product .product-label { gap:.8mm; padding:1.5mm; }
+    .large-product .product-header { font-size:18px; }
+    .large-product .product-name-box { min-height:7mm; font-size:12px; }
+    .large-product .product-qr { flex-basis:40mm; width:40mm; height:40mm; }
+    .large-product .product-details { font-size:12px; line-height:1.18; }
+    .large-product .product-footer { font-size:10px !important; line-height:1.18; }
     .product-rotated-content {
       width:${height}mm; height:${width}mm; display:block; padding:0;
     }
