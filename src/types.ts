@@ -364,6 +364,8 @@ export interface VerifiedSession {
   sessionToken: string;
   expiresInSeconds: number;
   painter: SavedPainter | null;
+  /** Returned after an OTP: lets this phone skip the OTP next time. */
+  deviceToken?: string;
 }
 
 export interface CodeInfo {

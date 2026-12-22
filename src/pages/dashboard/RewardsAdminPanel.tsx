@@ -219,7 +219,7 @@ function GenerateTab({ onChange }: { onChange: () => void }) {
           <div className="flex gap-6 flex-wrap items-start">
             <div>
               <style>{STICKER_CSS}</style>
-              <div className="border border-dashed border-line inline-block" style={{ width: `${pageSizeMm(paper)[0]}mm`, height: '50mm', transform: 'rotate(90deg)', transformOrigin: 'center', margin: `0mm` }} dangerouslySetInnerHTML={{ __html: stickerRowPreview(fresh.codes, paper) }} />
+              <div className="border border-dashed border-line inline-block" style={{ width: `${pageSizeMm(paper)[0]}mm`, height: '50mm', margin: '0mm' }} dangerouslySetInnerHTML={{ __html: stickerRowPreview(fresh.codes, paper) }} />
               <div className="text-[11px] text-ink-soft mt-1">Preview of the first roll row (each sticker 50 × 50 mm, {paper.columns} across)</div>
             </div>
             <div className="grid gap-3 max-w-sm">
@@ -236,15 +236,6 @@ function GenerateTab({ onChange }: { onChange: () => void }) {
                     <TextInput inputMode="numeric" value={String(paper.rollWidth || '')} onChange={(e) => setPaper({ ...paper, rollWidth: Number(e.target.value.replace(/\D/g, '')) })} />
                   </Field>
                 )}
-              </div>
-              <div className="flex flex-col gap-2">
-                <span className="text-xs text-ink-soft">Rotate sticker content (row stays horizontal)</span>
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Rotate sticker content">
-                  {([0, 90, 270] as const).map((deg) => (
-                    <button key={deg} type="button" aria-pressed={paper.rotate === deg} onClick={() => setPaper({ ...paper, rotate: deg })}
-                      className={`rounded-md border px-3 py-2 text-xs font-semibold ${paper.rotate === deg ? 'border-teal bg-teal-soft text-teal' : 'border-line bg-white text-ink-soft'}`}>{deg === 0 ? 'Normal' : `Rotate ${deg}°`}</button>
-                  ))}
-                </div>
               </div>
               <Button variant="blue" disabled={!isStickerPaperValid(paper)} onClick={() => printRewardStickers(fresh.codes, paper)}>Print {fresh.generated} stickers (50×50 mm, {paper.columns} across)</Button>
               <Button variant="violet" onClick={() => printRewardStickers(fresh.codes.slice(0, paper.columns), paper)} disabled={!isStickerPaperValid(paper)}>Test print (1 row)</Button>

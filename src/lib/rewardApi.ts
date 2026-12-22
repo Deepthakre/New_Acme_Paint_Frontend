@@ -2,7 +2,7 @@
 // instance and its own in-memory session, so a painter's verification and a staff login can never mix.
 //
 // There is no painter account / password / cookie. The painter proves their mobile number with an OTP and
-// gets a short-lived session token (kept in memory only - a page reload simply asks for the OTP again).
+// gets a session token, remembered on this device until it expires (so a reload does not ask for the OTP again).
 import axios from 'axios';
 import { api as staffApi, ApiRequestError } from './apiClient';
 import { parseValidationIssues } from './apiError';
@@ -16,15 +16,60 @@ export interface PainterSession {
   expiresAt: number; // epoch ms
   saved: SavedPainter | null;
 }
-let session: PainterSession | null = null;
+const SESSION_KEY = 'acme-painter-session';
+
+function readStored(): PainterSession | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null') as PainterSession | null;
+    return s?.token && s.mobile && s.expiresAt > Date.now() ? s : null;
+  } catch {
+    return null;
+  }
+}
+function store(s: PainterSession | null): void {
+  try {
+    if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+    else localStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* storage blocked: the session stays in memory only */
+  }
+}
+let session: PainterSession | null = readStored();
+
+// One "verified phone" token per mobile. Kept on sign-out, so a registered painter is not sent another OTP.
+const deviceKey = (mobile: string) => `acme-painter-device:${mobile}`;
+function readDeviceToken(mobile: string): string | undefined {
+  try {
+    return localStorage.getItem(deviceKey(mobile)) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+function startSession(mobile: string, data: VerifiedSession): PainterSession {
+  session = { token: data.sessionToken, mobile, expiresAt: Date.now() + data.expiresInSeconds * 1000 - 5000, saved: data.painter };
+  store(session);
+  try {
+    if (data.deviceToken) localStorage.setItem(deviceKey(mobile), data.deviceToken);
+  } catch {
+    /* storage blocked: an OTP will be asked next time */
+  }
+  return session;
+}
 
 /** The current verified session, or null once it has expired. */
 export function getSession(): PainterSession | null {
-  if (session && session.expiresAt <= Date.now()) session = null;
+  if (session && session.expiresAt <= Date.now()) clearSession();
   return session;
 }
 export function clearSession(): void {
   session = null;
+  store(null);
+}
+/** Keep the remembered profile in step with what was last submitted. */
+export function rememberSaved(saved: SavedPainter): void {
+  if (!session) return;
+  session = { ...session, saved };
+  store(session);
 }
 
 // Stable anonymous id of this phone's browser - lets the server notice one phone being used for many mobiles.
@@ -74,12 +119,14 @@ async function call<T>(fn: () => Promise<{ data: { data: T } }>): Promise<T> {
 }
 
 export const rewardApi = {
-  sendOtp: (mobile: string) => call<{ sent: boolean; expiresInSeconds: number }>(() => http.post('/rewards/otp/send', { mobile })),
+  /** Returns a session when no OTP is needed, or null when an OTP has been sent. */
+  async sendOtp(mobile: string): Promise<PainterSession | null> {
+    const data = await call<{ sent: boolean; session?: VerifiedSession }>(() => http.post('/rewards/otp/send', { mobile, deviceToken: readDeviceToken(mobile) }));
+    return data.session ? startSession(mobile, data.session) : null;
+  },
 
   async verifyOtp(mobile: string, otp: string): Promise<PainterSession> {
-    const data = await call<VerifiedSession>(() => http.post('/rewards/otp/verify', { mobile, otp }));
-    session = { token: data.sessionToken, mobile, expiresAt: Date.now() + data.expiresInSeconds * 1000 - 5000, saved: data.painter };
-    return session;
+    return startSession(mobile, await call<VerifiedSession>(() => http.post('/rewards/otp/verify', { mobile, otp })));
   },
 
   /** "This sticker is worth ₹X" - asked right after the OTP. */
@@ -88,7 +135,7 @@ export const rewardApi = {
   /** Claim: the money is sent to the UPI ID automatically. */
   claim: (input: { code: string; name: string; city: string; upiId: string }) => call<ClaimOutcome>(() => http.post('/rewards/claim', input)),
 
-  async claims(page = 1): Promise<{ data: MyClaim[]; totalPaidPaise: number; pagination: { hasNextPage: boolean } }> {
+  async claims(page = 1): Promise<{ data: MyClaim[]; totalPaidPaise: number; pagination: { hasNextPage: boolean; totalItems: number } }> {
     try {
       const r = await http.get('/rewards/claims', { params: { page, limit: 20 } });
       return r.data;

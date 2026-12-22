@@ -1,21 +1,28 @@
 import { useState, type ReactNode } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
-import { IconDroplet, IconQrCode, IconClipboardList, IconX, IconUsers } from '../ui/Icons';
+import { IconDroplet, IconQrCode, IconX, IconUsers } from '../ui/Icons';
 
 /**
- * Layout for the PUBLIC painter pages (/r/<code>, /painter).
+ * Layout for the PUBLIC painter pages (/r/<code>).
  * Same look as the staff app (dark left sidebar + header), but the sidebar is the PAINTER menu:
  * no login needed, and none of the admin links - even if an admin is logged in on the same browser.
  */
 const LINKS = [
-  { to: '/r', label: 'Claim Reward', num: '01', icon: IconQrCode, copy: 'Scan the sticker from inside the bucket and get your reward on UPI' },
-  { to: '/painter', label: 'My Rewards', num: '02', icon: IconClipboardList, copy: 'Your claimed rewards and their payment status' },
+  { target: 'claim-reward', label: 'Claim Reward', icon: IconQrCode },
 ];
 
 export default function PainterShell({ children }: { children: ReactNode }) {
-  const location = useLocation();
   const [open, setOpen] = useState(false);
-  const current = LINKS.find((l) => location.pathname === l.to || location.pathname.startsWith(`${l.to}/`)) ?? LINKS[0];
+  const [active, setActive] = useState(LINKS[0].target);
+  const current = LINKS.find((l) => l.target === active) ?? LINKS[0];
+
+  // Everything lives on one page: the menu scrolls to a section instead of changing the route.
+  function go(target: string) {
+    setActive(target);
+    setOpen(false);
+    const el = document.getElementById(target);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
   return (
     <div className="app-shell min-h-screen bg-bg">
@@ -34,10 +41,10 @@ export default function PainterShell({ children }: { children: ReactNode }) {
         <div className="sidebar-section-label">PAINTER</div>
         <nav className="sidebar-nav">
           {LINKS.map((l) => (
-            <NavLink key={l.to} to={l.to} onClick={() => setOpen(false)} className={({ isActive }) => `sidebar-link ${isActive ? 'is-active' : ''}`}>
+            <button key={l.target} type="button" onClick={() => go(l.target)} className={`sidebar-link w-full text-left ${active === l.target ? 'is-active' : ''}`}>
               <span className="sidebar-icon"><l.icon className="w-[18px] h-[18px]" /></span>
               <span>{l.label}</span>
-            </NavLink>
+            </button>
           ))}
         </nav>
 
@@ -66,19 +73,6 @@ export default function PainterShell({ children }: { children: ReactNode }) {
 
       <main className="app-main min-h-screen">
         <div className="app-content max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-9 py-5 sm:py-7">
-          <header className="workspace-context no-print">
-            <div className="workspace-context-main">
-              <div className="workspace-mark"><span>{current.num}</span></div>
-              <div>
-                <div className="workspace-kicker">ACMEPAINT / PAINTER</div>
-                <div className="workspace-heading-row">
-                  <h1>{current.label}</h1>
-                  <span className="workspace-live"><i /> Live</span>
-                </div>
-                <p className="workspace-description">{current.copy}</p>
-              </div>
-            </div>
-          </header>
           {children}
         </div>
       </main>

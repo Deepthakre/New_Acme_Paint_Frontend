@@ -27,7 +27,11 @@ export default function PainterVerify({ intro, onVerified }: { intro?: string; o
     setError('');
     setBusy(true);
     try {
-      await rewardApi.sendOtp(mobile);
+      const verified = await rewardApi.sendOtp(mobile);
+      if (verified) {
+        onVerified(verified);
+        return;
+      }
       setStep('otp');
       setCooldown(30);
     } catch (err) {
@@ -58,7 +62,7 @@ export default function PainterVerify({ intro, onVerified }: { intro?: string; o
           <Field label="Mobile number · मोबाइल नंबर">
             <TextInput inputMode="numeric" autoComplete="tel" maxLength={10} placeholder="10-digit mobile" value={mobile} onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))} required autoFocus />
           </Field>
-          <Button type="submit" variant="green" disabled={busy || !/^[6-9]\d{9}$/.test(mobile)}>{busy ? 'Sending…' : 'Send OTP'}</Button>
+          <Button type="submit" variant="green" disabled={busy || !/^[6-9]\d{9}$/.test(mobile)}>{busy ? 'Checking…' : 'Continue'}</Button>
         </form>
       ) : (
         <form onSubmit={verify} className="grid gap-4 max-w-sm">

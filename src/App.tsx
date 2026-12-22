@@ -23,7 +23,6 @@ const AccessoriesPage = lazy(
 );
 const DealerPortalPage = lazy(() => import("./pages/portal/DealerPortalPage"));
 const SalesTeamPage = lazy(() => import("./pages/sales/SalesTeamPage"));
-const MyRewardsPage = lazy(() => import("./pages/painter/MyRewardsPage"));
 const RewardRedeemPage = lazy(() => import("./pages/painter/RewardRedeemPage"));
 const PainterRewardsPage = lazy(
   () => import("./pages/rewards/PainterRewardsPage"),
@@ -85,7 +84,7 @@ export default function App() {
               <Route path="/verify" element={<VerifyPage />} />
               {/* Painter reward programme: public pages (no staff login). The painter proves their mobile with an OTP.
                   /r/<code> is what the QR sticker inside the bucket opens. */}
-              <Route path="/painter" element={<MyRewardsPage />} />
+              <Route path="/painter" element={<RewardRedeemPage />} />
               <Route path="/r" element={<RewardRedeemPage />} />
               <Route path="/r/:code" element={<RewardRedeemPage />} />
               <Route
