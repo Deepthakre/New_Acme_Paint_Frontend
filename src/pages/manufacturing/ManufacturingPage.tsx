@@ -491,9 +491,6 @@ function useLabelPaper() {
           <span className="text-xs text-ink-soft">Sticker size (mm)</span>
           <strong className="text-sm text-ink">{width} × {height}</strong>
         </div>
-        {width === 100 && height === 100 && (
-          <small className="text-xs leading-relaxed text-ink-soft">Print row: 105 × 68 mm</small>
-        )}
         <div className="flex flex-wrap gap-2" role="group" aria-label="Sticker size presets">
           {THERMAL_LABEL_PRESETS.map((preset) => (
             <button
@@ -615,9 +612,8 @@ function confirmLabelPrint(paper: LabelPaper, labelCount: number): boolean {
   const layout = paper.columns === 2
     ? `2 across on a ${paper.rollWidth} mm roll`
     : `1 across${paper.rotate ? ', rotated 90°' : ''}`;
-  const outputSize = paper.width === 100 && paper.height === 100 ? ' Output row: 105 × 68 mm.' : '';
   return window.confirm(
-    `You selected ${paper.width} × ${paper.height} mm (${layout}).${outputSize} Print ${labelCount} ${labelCount === 1 ? 'label' : 'labels'}?`
+    `You selected ${paper.width} × ${paper.height} mm (${layout}). Print ${labelCount} ${labelCount === 1 ? 'label' : 'labels'}?`
   );
 }
 
@@ -684,9 +680,8 @@ function batchPrintableLabel(
 }
 
 function LabelPrintPreview({ labels, paper }: { labels: PrintableLabel[]; paper: LabelPaper }) {
-  const isLargeSquareOutput = paper.width === 100 && paper.height === 100;
-  const pageWidth = isLargeSquareOutput ? 105 : paper.columns === 2 ? paper.rollWidth : paper.width;
-  const rowHeight = isLargeSquareOutput ? 68 : paper.height;
+  const pageWidth = paper.columns === 2 ? paper.rollWidth : paper.width;
+  const rowHeight = paper.height;
   const previewWidthPx = pageWidth * 3.78;
   const previewLabels = paper.width === 50 && paper.height === 50 ? labels.slice(0, 12) : labels.slice(0, paper.columns);
   const previewRows = Math.ceil(previewLabels.length / paper.columns);
