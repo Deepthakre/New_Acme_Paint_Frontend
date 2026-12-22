@@ -170,7 +170,7 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
     .rotated-content {
       position:absolute; top:50%; left:50%; width:${height}mm; height:${width}mm;
       padding:${padY}mm ${padX}mm; overflow:hidden; display:flex; flex-direction:row;
-      align-items:center; gap:${gap}mm; transform:translate(-83%,-40%) rotate(90deg);
+      align-items:center; gap:${gap}mm; transform:translate(-50%,-50%) rotate(90deg);
       transform-origin:center;
     }
     .rotated-content .info { width:auto; height:auto; flex:1; }
