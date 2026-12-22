@@ -42,7 +42,8 @@ function renderProductLabel(label: PrintableLabel, qrMarkup: string): string {
   ]);
   const company = entries.find((entry) => entry.key === 'Manufactured By');
   const footerKeys = new Set(['Manufactured By', 'Address', 'Email', 'Website', 'Helpline']);
-  const details = entries.filter((entry) => !footerKeys.has(entry.key));
+  const productName = entries.find((entry) => entry.key === 'Product Name');
+  const details = entries.filter((entry) => !footerKeys.has(entry.key) && entry.key !== 'Product Name');
   const address = entries.find((entry) => entry.key === 'Address');
   const contactEntries = entries.filter((entry) => ['Email', 'Website', 'Helpline'].includes(entry.key));
   const detailMarkup = details.map(({ key, value }) =>
@@ -55,7 +56,10 @@ function renderProductLabel(label: PrintableLabel, qrMarkup: string): string {
 
   return `<div class="product-label">
     <header class="product-header">${esc(company?.value || 'Product Information')}</header>
+    <div class="double-rule"></div>
+    ${productName ? `<div class="product-name-box"><span class="k">Product Name:</span><span class="v">${esc(productName.value)}</span></div>` : ''}
     <div class="product-main"><div class="product-qr">${qrMarkup}</div><div class="product-details">${detailMarkup}</div></div>
+    <div class="double-rule footer-divider"></div>
     <footer class="product-footer">
       ${company ? `<span class="product-contact"><strong>Manufactured By:</strong> ${esc(company.value)}</span>` : ''}
       ${address ? `<div class="product-address"><strong>Address:</strong> ${esc(address.value)}</div>` : ''}
@@ -86,12 +90,12 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
       const svg = renderToStaticMarkup(
         <QRCodeSVG value={l.qrValue} size={256} level="M" includeMargin={true} />
       );
-      if (isProductLabel) {
+      if (isProductLabel || isCompactSquare) {
         const productLabel = renderProductLabel(l, `<div class="qr">${svg}</div>`);
         const contents = rotateDesign
           ? `<div class="rotated-content product-rotated-content">${productLabel}</div>`
           : productLabel;
-        return `<section class="label product-label-section${rotateDesign ? ' rotated-label' : ''}">${contents}</section>`;
+        return `<section class="label product-label-section${isCompactSquare ? ' compact-product' : ''}${rotateDesign ? ' rotated-label' : ''}">${contents}</section>`;
       }
       const rowMarkup = l.rows
         .map(([k, v, pairedKey, pairedValue]) => {
@@ -170,34 +174,52 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
       transform-origin:center;
     }
     .rotated-content .info { width:auto; height:auto; flex:1; }
-    .product-label-section { display:block; padding:0; }
+    .product-label-section { display:block; padding:0; border:.2mm solid #888; }
     .product-label {
-      width:100%; height:100%; min-height:0; display:flex; flex-direction:column; gap:.2mm;
-      padding:${padY}mm ${padX}mm; overflow:hidden; font-family:Arial, Helvetica, sans-serif;
+      width:100%; height:100%; min-height:0; display:flex; flex-direction:column; gap:.5mm;
+      padding:.8mm; overflow:hidden; font-family:Arial, Helvetica, sans-serif; font-weight:700;
     }
     .product-header {
       text-align: center;
-      flex:0 0 auto; padding:0; border-bottom:.45mm solid #111;
-      font-size:15px; line-height:1.1; font-weight:800; letter-spacing:.15px;
+      flex:0 0 auto; padding:0;
+      font-size:15px; line-height:1.05; font-weight:900; letter-spacing:.15px;
       text-transform:uppercase; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
     }
-    .product-main { min-height:0; flex:0 0 auto; display:flex; align-items:flex-start; gap:3mm; overflow:hidden; }
+    .double-rule { flex:0 0 .7mm; height:.7mm; width:100%; border-top:.25mm solid #111; border-bottom:.25mm solid #111; }
+    .product-name-box {
+      flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:1mm;
+      min-height:5mm; padding:.7mm 1mm; border:.25mm solid #111; font-size:9px; line-height:1.05;
+      font-weight:900; overflow:hidden;
+    }
+    .product-name-box .k { flex:0 0 auto; }
+    .product-name-box .v { min-width:0; text-align:right; overflow-wrap:anywhere; }
+    .product-main { min-height:0; flex:1 1 auto; display:flex; align-items:center; gap:2mm; overflow:hidden; }
     .product-qr { flex:0 0 ${qr}mm; width:${qr}mm; height:${qr}mm; }
     .product-qr svg { display:block; width:100%; height:100%; }
     .product-details {
-      min-width:0; flex:1 1 auto; overflow:hidden; font-size:10px; line-height:1.22;
+      min-width:0; flex:1 1 auto; height:100%; display:flex; flex-direction:column; justify-content:space-around;
+      overflow:hidden; font-size:10px; line-height:1.12; font-weight:800;
     }
-    .product-detail { margin:0 0 .7mm; overflow-wrap:anywhere; }
-    .product-name { font-size:12px; line-height:1.15; font-weight:700; margin-bottom:1mm; }
-    .product-qr-id { font-size:9px; font-weight:700; }
+    .product-detail { margin:0; overflow-wrap:anywhere; font-weight:800; }
+    .product-qr-id { font-weight:900; }
     .product-footer {
-      flex:0 0 auto; padding-top:0; border-top:.35mm solid #111;
-      overflow:hidden; font-size:9px !important; line-height:1.2;
+      flex:0 0 auto; padding-top:0;
+      overflow:hidden; font-size:9px !important; line-height:1.12; font-weight:800;
     }
     .product-address { margin-top:.4mm; overflow-wrap:anywhere; }
     .product-contacts { display:flex; flex-wrap:wrap; column-gap:2mm; row-gap:.3mm; }
     .product-contact { overflow-wrap:anywhere; }
-    .product-note { margin-top:.4mm; font-weight:700; }
+    .product-note { margin-top:.4mm; font-weight:900; }
+    .product-label .k, .product-label .v, .product-contact, .product-address { font-weight:800; }
+    .compact-product .product-label { gap:.35mm; padding:.55mm; }
+    .compact-product .product-header { font-size:8.5pt; line-height:1; }
+    .compact-product .product-name-box { min-height:4mm; padding:.35mm .6mm; font-size:5.2pt; }
+    .compact-product .product-main { gap:.7mm; }
+    .compact-product .product-qr { flex-basis:14mm; width:14mm; height:14mm; }
+    .compact-product .product-details { font-size:5pt; line-height:1.04; }
+    .compact-product .product-footer { font-size:4.2pt !important; line-height:1.04; }
+    .compact-product .product-address { margin-top:.15mm; }
+    .compact-product .product-contacts { column-gap:1mm; row-gap:0; }
     .product-rotated-content {
       width:${height}mm; height:${width}mm; display:block; padding:0;
     }
@@ -225,7 +247,9 @@ export function fitLabelText(doc: Document, width: number, height: number): void
     const baseSize = Number.parseFloat(doc.defaultView?.getComputedStyle(el).fontSize || '');
     let size = Number.isFinite(baseSize) ? baseSize : startFontFor(width, height);
     el.style.fontSize = `${size}px`;
-    const minimumSize = el.classList.contains('product-footer') ? 6 : width <= 50 ? 3.5 : 3;
+    const minimumSize = el.classList.contains('product-footer')
+      ? (width <= 50 ? 3.5 : 6)
+      : width <= 50 ? 3.5 : 3;
     while (el.scrollHeight > el.clientHeight + 0.5 && size > minimumSize) {
       size -= 0.25;
       el.style.fontSize = `${size}px`;
