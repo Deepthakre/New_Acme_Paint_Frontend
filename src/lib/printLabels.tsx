@@ -77,8 +77,8 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
   const isProductLabel = width === 100 && (height === 70 || height === 100);
   const isLandscape = width > height;
   const rotateDesign = paper.rotate && isProductLabel;
-  const printLabelHeight = isLargeSquare ? 70 : height;
-  const rotatedBoxWidth = printLabelHeight;
+  const printLabelHeight = height;
+  const rotatedBoxWidth = height;
   const rotatedBoxHeight = width;
   const padding = isCompactSquare ? 1 : isProductLabel ? 1.5 : 2;
   const padX = padding;
@@ -229,7 +229,7 @@ export function buildLabelsHtml(labels: PrintableLabel[], paper: LabelPaper): st
     .large-product .product-header { font-size:18px; }
     .large-product .product-name-box { min-height:7mm; font-size:12px; }
     .large-product .product-main { align-items:flex-start; max-height:35mm; }
-    .large-product .product-qr { flex-basis:32mm; width:32mm; height:32mm; }
+    .large-product .product-qr { flex-basis:40mm; width:40mm; height:40mm; }
     .large-product .product-details { align-self:baseline; font-size:12px; line-height:1.18; }
     .large-product .product-footer { font-size:10px !important; line-height:1; }
     .product-rotated-content {
