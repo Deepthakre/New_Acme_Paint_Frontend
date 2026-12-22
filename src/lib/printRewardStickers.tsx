@@ -52,7 +52,7 @@ export function stickerMarkup(c: PrintableBarcode): string {
 }
 
 export const STICKER_CSS = `
-  .s { position: relative; flex: 0 0 ${STICKER_SIZE_MM}mm; width: ${STICKER_SIZE_MM}mm; height: ${STICKER_SIZE_MM}mm; box-sizing: border-box; padding: 2.5mm 2mm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; overflow: hidden; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .s { position: relative; flex: 0 0 ${STICKER_SIZE_MM}mm; width: ${STICKER_SIZE_MM}mm; height: ${STICKER_SIZE_MM}mm; box-sizing: border-box; border: .2mm solid #888; padding: 2.5mm 2mm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; overflow: hidden; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .s .h { width: 100%; font-size: 3.1mm; font-weight: 800; letter-spacing: .05mm; text-align: center; line-height: 1; white-space: nowrap; }
   .s .qr svg { width: 35mm; height: 35mm; display: block; }
   .s .t { font-size: 3mm; font-style: italic; text-align: center; line-height: 1; }
@@ -77,17 +77,24 @@ export function stickerRowPreview(codes: PrintableBarcode[], paper: StickerPaper
  * sticker in the left position.
  */
 export function buildStickersHtml(codes: PrintableBarcode[], paper: StickerPaper): string {
-  const [pw, ph] = pageSizeMm(paper);
-  const rows: string[] = [];
-  for (let i = 0; i < codes.length; i += paper.columns) rows.push(`<div class="row-wrap">${rowMarkup(codes.slice(i, i + paper.columns), paper)}</div>`);
+  const [pw] = pageSizeMm(paper);
+  const rowCount = paper.columns === 2 ? Math.ceil(codes.length / 2) : codes.length;
+  const sheetHeight = rowCount * STICKER_SIZE_MM;
+  const stickers = codes.map((code) => stickerMarkup(code)).join('');
+  const sheet = paper.columns === 2
+    ? `<div class="print-small-sheet">${stickers}</div>`
+    : `<div class="print-single-sheet">${stickers}</div>`;
+  const printHeight = paper.columns === 2 ? sheetHeight : STICKER_SIZE_MM;
   return `<!doctype html><html><head><meta charset="utf-8"><title>Reward stickers 50x50</title><style>
-    @page { size: ${pw}mm ${ph}mm; margin: 0; }
+    @page { size: ${pw}mm ${printHeight}mm; margin: 0; }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     ${STICKER_CSS}
-    .row-wrap { page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid; }
-    .row-wrap:last-child { page-break-after: auto; break-after: auto; }
-  </style></head><body>${rows.join('')}</body></html>`;
+    .print-small-sheet { display: grid; direction: ltr; grid-template-columns: repeat(2, ${STICKER_SIZE_MM}mm); grid-auto-rows: ${STICKER_SIZE_MM}mm; column-gap: ${STICKER_GAP_MM}mm; row-gap: 0; width: ${pw}mm; height: ${printHeight}mm; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+    .print-single-sheet { display: block; width: ${STICKER_SIZE_MM}mm; }
+    .print-single-sheet .s { break-after: page; page-break-after: always; }
+    .print-single-sheet .s:last-child { break-after: auto; page-break-after: auto; }
+  </style></head><body>${sheet}</body></html>`;
 }
 
 /**

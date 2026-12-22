@@ -240,7 +240,7 @@ function GenerateTab({ onChange }: { onChange: () => void }) {
               <Button variant="blue" disabled={!isStickerPaperValid(paper)} onClick={() => printRewardStickers(fresh.codes, paper)}>Print {fresh.generated} stickers (50×50 mm, {paper.columns} across)</Button>
               <Button variant="violet" onClick={() => printRewardStickers(fresh.codes.slice(0, paper.columns), paper)} disabled={!isStickerPaperValid(paper)}>Test print (1 row)</Button>
               <Button variant="violet" onClick={() => downloadText(`reward-stickers-${fresh.label}.csv`, barcodesCsv(fresh.codes))}>Download CSV (for print vendor)</Button>
-              <p className="text-xs text-ink-soft">Printer: TSC TTP-244 Pro. In the print window pick the TSC driver, paper size <b>{pageSizeMm(paper)[0]} × {pageSizeMm(paper)[1]} mm</b>, margins <b>None</b>, scale <b>100%</b>. One roll row (<b>{paper.columns} sticker{paper.columns > 1 ? 's' : ''}</b>) prints per label. Test-print one row and scan it with a phone before printing the whole run.</p>
+              <p className="text-xs text-ink-soft">Printer: TSC TTP-244 Pro. In the print window pick the TSC driver, set paper to <b>{paper.columns === 2 ? `${paper.rollWidth} mm wide × 50 mm per row` : '50 × 50 mm'}</b>, margins <b>None</b>, scale <b>100%</b>, and disable auto-rotation. Two 50 × 50 mm stickers are printed side-by-side per row. Test-print one row and scan it with a phone before printing the whole run.</p>
             </div>
           </div>
         </div>
