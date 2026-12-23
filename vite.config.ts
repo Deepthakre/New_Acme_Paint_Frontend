@@ -15,6 +15,7 @@ export default defineConfig({
     },
   },
   build: {
+    manifest: 'vite-manifest.json',
     // These libraries are only ever used by a handful of admin/manufacturing
     // screens (Excel export, QR generation/scanning). Splitting them into
     // their own chunks keeps them out of the initial bundle every role

@@ -1,0 +1,26 @@
+{
+  "id": "/r",
+  "name": "AcmePaint Painter Rewards",
+  "short_name": "Acme Rewards",
+  "description": "Scan paint bucket stickers and manage painter rewards.",
+  "start_url": "/r",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#f3f7f8",
+  "theme_color": "#0f8b87",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

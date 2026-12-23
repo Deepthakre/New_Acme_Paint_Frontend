@@ -1,5 +1,22 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { IconDroplet, IconQrCode, IconX, IconUsers } from '../ui/Icons';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+
+type InstallHelp = 'ios' | 'browser' | null;
+
+function isStandaloneApp(): boolean {
+  return window.matchMedia('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+
+function isIosDevice(): boolean {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
 
 /**
  * Layout for the PUBLIC painter pages (/r/<code>).
@@ -72,10 +89,104 @@ export default function PainterShell({ children }: { children: ReactNode }) {
       {open && <button className="mobile-scrim no-print" aria-label="Close navigation" onClick={() => setOpen(false)} />}
 
       <main className="app-main min-h-screen">
-        <div className="app-content max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-9 py-5 sm:py-7">
+        <div className="app-content painter-pwa-content max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-9 py-5 sm:py-7">
           {children}
         </div>
       </main>
+      <PwaInstallButton />
     </div>
+  );
+}
+
+function PwaInstallButton() {
+  const [installed, setInstalled] = useState(isStandaloneApp);
+  const [isIos, setIsIos] = useState(isIosDevice);
+  const [promptEvent, setPromptEvent] = useState<BeforeInstallPromptEvent | null>(null);
+  const [help, setHelp] = useState<InstallHelp>(null);
+
+  useEffect(() => {
+    const standaloneQuery = window.matchMedia('(display-mode: standalone)');
+    const handleBeforeInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setPromptEvent(event as BeforeInstallPromptEvent);
+    };
+    const handleAppInstalled = () => {
+      setInstalled(true);
+      setPromptEvent(null);
+    };
+    const handleDisplayModeChange = (event: MediaQueryListEvent) => {
+      setInstalled(event.matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
+    };
+
+    setIsIos(isIosDevice());
+    setInstalled(isStandaloneApp());
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+    standaloneQuery.addEventListener('change', handleDisplayModeChange);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+      standaloneQuery.removeEventListener('change', handleDisplayModeChange);
+    };
+  }, []);
+
+  async function install() {
+    if (isIos) {
+      setHelp('ios');
+      return;
+    }
+    if (!promptEvent) {
+      setHelp('browser');
+      return;
+    }
+
+    try {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      setPromptEvent(null);
+      if (choice.outcome === 'accepted') setInstalled(true);
+    } catch (error) {
+      console.error('Could not open the AcmePaint Rewards install prompt.', error);
+      setPromptEvent(null);
+      setHelp('browser');
+    }
+  }
+
+  if (installed) return null;
+
+  return (
+    <>
+      <button type="button" className="painter-pwa-install" onClick={() => void install()} aria-haspopup="dialog">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none">
+          <path d="M12 3.5c3 4 6 7.6 6 11a6 6 0 1 1-12 0c0-3.4 3-7 6-11Z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <span>Install App</span>
+      </button>
+      {help && (
+        <div className="painter-pwa-help-backdrop" role="presentation" onClick={() => setHelp(null)}>
+          <section
+            className="painter-pwa-help"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="painter-pwa-help-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="painter-pwa-help-head">
+              <h2 id="painter-pwa-help-title">{help === 'ios' ? 'Add AcmePaint to your Home Screen' : 'Install AcmePaint Rewards'}</h2>
+              <button type="button" onClick={() => setHelp(null)} aria-label="Close install instructions">×</button>
+            </div>
+            {help === 'ios' ? (
+              <ol>
+                <li>Open this page in Safari, then tap the Share icon.</li>
+                <li>Choose <strong>Add to Home Screen</strong> in the share menu.</li>
+                <li>Tap <strong>Add</strong> to finish installing.</li>
+              </ol>
+            ) : (
+              <p>Open your browser menu and choose <strong>Install app</strong> or <strong>Add to Home Screen</strong>. If you are on an iPhone or iPad, open this page in Safari and use its Share menu.</p>
+            )}
+          </section>
+        </div>
+      )}
+    </>
   );
 }

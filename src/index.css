@@ -676,6 +676,123 @@ body {
   max-width: 1480px !important;
 }
 
+.painter-pwa-content {
+  padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.painter-pwa-install {
+  position: fixed;
+  z-index: 90;
+  right: 24px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 178px;
+  min-height: 62px;
+  padding: 0 25px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0f8b87, #116f72);
+  box-shadow: 0 10px 24px rgba(13, 93, 94, .24);
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.painter-pwa-install:hover {
+  background: linear-gradient(135deg, #117d79, #0d6469);
+  box-shadow: 0 12px 28px rgba(13, 93, 94, .3);
+  transform: translateY(-2px);
+}
+
+.painter-pwa-install:focus-visible {
+  outline: 3px solid #f4b64b;
+  outline-offset: 3px;
+}
+
+@media (max-width: 520px) {
+  .painter-pwa-install {
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    min-width: 166px;
+    min-height: 58px;
+    padding: 0 21px;
+    font-size: 15px;
+  }
+}
+
+.painter-pwa-help-backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px 14px calc(88px + env(safe-area-inset-bottom, 0px));
+  background: rgba(13, 36, 46, .42);
+}
+
+.painter-pwa-help {
+  width: min(100%, 480px);
+  padding: 20px;
+  border: 1px solid #dfe8ec;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 20px 60px rgba(13, 36, 46, .2);
+  color: #173041;
+}
+
+.painter-pwa-help-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.painter-pwa-help h2 {
+  margin: 0;
+  font-family: 'Sora', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.painter-pwa-help-head button {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border: 0;
+  border-radius: 10px;
+  background: #eef4f4;
+  color: #173041;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.painter-pwa-help ol,
+.painter-pwa-help p {
+  margin: 14px 0 0;
+  color: #60737c;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.painter-pwa-help ol {
+  padding-left: 22px;
+}
+
+.painter-pwa-help li + li {
+  margin-top: 6px;
+}
+
 /* Shared page header — every PageShell screen gets this same treatment. */
 .workspace-context {
   position: relative;
