@@ -53,7 +53,7 @@ export default function PainterShell({ children }: { children: ReactNode }) {
           <button className="sidebar-close lg:hidden" onClick={() => setOpen(false)} aria-label="Close navigation">
             <IconX className="w-4 h-4" />
           </button>
-        </div>
+        </div> 
 
         <div className="sidebar-section-label">PAINTER</div>
         <nav className="sidebar-nav">
