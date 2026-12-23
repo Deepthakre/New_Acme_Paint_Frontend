@@ -201,7 +201,18 @@ input[aria-invalid='true'],select[aria-invalid='true'],input[aria-invalid='true'
 
 /* ── Responsive ──────────────────────────────────────────────────── */
 @media (max-width: 1023px) {
-  .app-sidebar { width:248px; transform:translateX(-100%); transition:transform .2s ease; box-shadow:18px 0 40px rgba(10,30,40,.22); }
+  .app-sidebar {
+    z-index:40;
+    width:min(280px,calc(100vw - 40px));
+    max-height:100vh;
+    max-height:100dvh;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    padding:calc(20px + env(safe-area-inset-top,0px)) 14px calc(16px + env(safe-area-inset-bottom,0px));
+    transform:translateX(-100%);
+    transition:transform .2s ease;
+    box-shadow:18px 0 40px rgba(10,30,40,.22);
+  }
   .app-sidebar.mobile-open { transform:translateX(0); }
   .app-main { margin-left:0; }
   .mobile-topbar {
