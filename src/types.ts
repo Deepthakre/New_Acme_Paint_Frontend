@@ -425,10 +425,17 @@ export interface BarcodeRun {
   firstSerial: string;
   lastSerial: string;
   createdAt: string;
+  INACTIVE: number;
   ACTIVE: number;
   CLAIMED: number;
   VOID: number;
   total: number;
+}
+
+export interface RewardBarcodeActivationResult {
+  serial: string;
+  size: string;
+  alreadyActive: boolean;
 }
 
 export interface RewardClaimRow {
@@ -467,7 +474,7 @@ export interface PainterAdminRow {
 
 export interface RewardStats {
   provider: string;
-  stickers: { ACTIVE: number; CLAIMED: number; VOID: number };
+  stickers: { INACTIVE: number; ACTIVE: number; CLAIMED: number; VOID: number };
   painters: number;
   claimsToday: number;
   claimedTodayPaise: number;

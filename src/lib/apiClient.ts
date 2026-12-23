@@ -36,6 +36,7 @@ import type {
   RewardRate,
   RewardStats,
   GenerateBarcodesResult,
+  RewardBarcodeActivationResult,
   BarcodeRun,
   RewardClaimRow,
   PainterAdminRow,
@@ -437,6 +438,9 @@ export async function generateBarcodes(args: { size: string; count: number; labe
 }
 export async function getBarcodeRuns(): Promise<BarcodeRun[]> {
   return get('/admin/rewards/barcodes/summary');
+}
+export async function activateRewardBarcode(code: string): Promise<RewardBarcodeActivationResult> {
+  return post('/admin/rewards/barcodes/activate', { code });
 }
 export async function voidBarcode(serial: string, reason: string): Promise<void> {
   await post('/admin/rewards/barcodes/void', { serial, reason });

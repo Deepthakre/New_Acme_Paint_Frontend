@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Panel, Table, Flash, StatCard } from '../../components/ui/Misc';
 import { Field, TextInput, Select } from '../../components/ui/Field';
 import Button, { LinkButton } from '../../components/ui/Button';
 import StatusPill from '../../components/ui/StatusPill';
+import QrScanner from '../../components/ui/QrScanner';
 import * as api from '../../lib/apiClient';
 import { barcodesCsv, DEFAULT_STICKER_PAPER, downloadText, isLocalUrl, isStickerPaperValid, MAX_ROLL_WIDTH_MM, minRollWidth, pageSizeMm, printRewardStickers, publicBaseUrl, STICKER_CSS, stickerRowPreview, type StickerPaper } from '../../lib/printRewardStickers';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { SIZE_OPTIONS } from '../../lib/constants';
 import { formatPaise, type BarcodeRun, type GenerateBarcodesResult, type PainterAdminRow, type RewardClaimRow, type RewardRate, type RewardStats } from '../../types';
 
-type Tab = 'claims' | 'rates' | 'generate' | 'stickers' | 'painters';
-const TABS: [Tab, string][] = [['claims', 'Claims & payouts'], ['rates', 'Reward rates'], ['generate', 'Generate & print'], ['stickers', 'Printed stickers'], ['painters', 'Painters']];
+type Tab = 'claims' | 'rates' | 'generate' | 'activate' | 'stickers' | 'painters';
+const TABS: [Tab, string][] = [['claims', 'Claims & payouts'], ['rates', 'Reward rates'], ['generate', 'Generate & print'], ['activate', 'Activate stickers'], ['stickers', 'Printed stickers'], ['painters', 'Painters']];
 const fmt = (iso?: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
@@ -23,7 +24,7 @@ export default function RewardsAdminPanel() {
   useEffect(() => { loadStats(); const t = setInterval(loadStats, 30000); return () => clearInterval(t); }, [loadStats]);
 
   return (
-    <Panel title="🎨 Painter Rewards — sticker barcode → automatic UPI payment" subtitle="Print the reward sticker (50×50 mm), put it inside the bucket. When the painter scans it and enters name, mobile OTP, city and UPI ID, the reward amount for that bucket size is paid to the UPI ID automatically.">
+    <Panel title="🎨 Painter Rewards — sticker barcode → automatic UPI payment" subtitle="Generate and print unique stickers, then activate each one in the Activate stickers tab before putting it inside a bucket. Painters can scan activated stickers and verify by OTP to claim the bucket-size reward to their UPI ID.">
       <Flash kind="err">{error}</Flash>
       {stats?.provider === 'mock' && <Flash kind="err">Payment mode is MOCK (testing). No real money is sent. Set PAYOUT_PROVIDER=razorpay on the server for live payments.</Flash>}
       {stats?.testMode && <Flash kind="ok">Payment mode is RAZORPAY TEST (sandbox). No real money is sent. Payouts stay “Processing” until you change their status in the RazorpayX test dashboard.</Flash>}
@@ -34,7 +35,8 @@ export default function RewardsAdminPanel() {
           <StatCard n={`${stats.paid.count} · ${formatPaise(stats.paid.totalPaise)}`} label="Paid to painters" />
           <StatCard n={`${stats.inProgress.count} · ${formatPaise(stats.inProgress.totalPaise)}`} label="Payment in progress" />
           <StatCard n={`${stats.failed.count} · ${formatPaise(stats.failed.totalPaise)}`} label="Failed (painter must fix UPI)" />
-          <StatCard n={stats.stickers.ACTIVE} label="Stickers waiting in buckets" />
+          <StatCard n={stats.stickers.INACTIVE} label="Stickers awaiting activation" />
+          <StatCard n={stats.stickers.ACTIVE} label="Stickers active / claimable" />
           <StatCard n={stats.stickers.CLAIMED} label="Stickers claimed" />
           <StatCard n={stats.stickers.VOID} label="Stickers cancelled" />
           <StatCard n={stats.painters} label="Painters" />
@@ -46,6 +48,7 @@ export default function RewardsAdminPanel() {
       {tab === 'claims' && <ClaimsTab onChange={loadStats} />}
       {tab === 'rates' && <RatesTab />}
       {tab === 'generate' && <GenerateTab onChange={loadStats} />}
+      {tab === 'activate' && <ActivateStickersTab onChange={loadStats} />}
       {tab === 'stickers' && <StickersTab onChange={loadStats} />}
       {tab === 'painters' && <PaintersTab />}
     </Panel>
@@ -200,7 +203,7 @@ function GenerateTab({ onChange }: { onChange: () => void }) {
     <>
       <Flash kind="err">{error}</Flash>
       {isLocalUrl() && <Flash kind="err">Stickers will point to {publicBaseUrl()} — that only works on this computer! Set VITE_PUBLIC_URL to your real website address before printing.</Flash>}
-      <p className="text-sm text-ink-soft mb-3">Each sticker carries a unique secret QR (works once). The code is shown <b>only once</b> — print immediately. Sticker URL: <span className="mono">{publicBaseUrl()}/r/…</span></p>
+      <p className="text-sm text-ink-soft mb-3">Each sticker carries a unique secret QR (works once) and starts inactive. The code is shown <b>only once</b> — print immediately, then activate each sticker before putting it inside a bucket. Sticker URL: <span className="mono">{publicBaseUrl()}/r/…</span></p>
       {rates.length === 0 ? (
         <p className="text-sm">First add a reward rate in the <b>Reward rates</b> tab.</p>
       ) : (
@@ -249,6 +252,95 @@ function GenerateTab({ onChange }: { onChange: () => void }) {
   );
 }
 
+// ------------------------------------------------------------------ activate stickers
+type StickerScanMode = 'manual' | 'camera';
+
+function ActivateStickersTab({ onChange }: { onChange: () => void }) {
+  const [mode, setMode] = useState<StickerScanMode>('manual');
+  const [scanValue, setScanValue] = useState('');
+  const [error, setError] = useState('');
+  const [ok, setOk] = useState('');
+  const [busy, setBusy] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const scanQueueRef = useRef<string[]>([]);
+  const processingScansRef = useRef(false);
+
+  const activate = useCallback(async (value: string) => {
+    const code = value.trim();
+    if (!code) return;
+    scanQueueRef.current.push(code);
+    if (processingScansRef.current) return;
+
+    processingScansRef.current = true;
+    setBusy(true);
+    let activatedAny = false;
+    while (scanQueueRef.current.length > 0) {
+      const nextCode = scanQueueRef.current.shift();
+      if (!nextCode) continue;
+      setError('');
+      setOk('');
+      try {
+        const result = await api.activateRewardBarcode(nextCode);
+        setOk(
+          result.alreadyActive
+            ? `${result.serial} is already active and ready for a painter to claim.`
+            : `Activated ${result.serial} (${result.size}). It is now ready for a painter to claim.`
+        );
+        activatedAny = true;
+      } catch (err) {
+        setError(errMsg(err));
+      }
+    }
+    processingScansRef.current = false;
+    setBusy(false);
+    if (activatedAny) onChange();
+    if (mode === 'manual') inputRef.current?.focus();
+  }, [mode, onChange]);
+
+  async function handleManualSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!scanValue.trim()) return;
+    const value = scanValue;
+    setScanValue('');
+    await activate(value);
+  }
+
+  const handleCameraScan = useCallback((decodedText: string) => {
+    void activate(decodedText);
+  }, [activate]);
+
+  return (
+    <Panel title="Activate printed reward stickers" subtitle="New reward stickers cannot be claimed until an admin scans them here. Use a barcode scanner gun or your device camera, then put activated stickers inside paint buckets.">
+      <Flash kind="err">{error}</Flash>
+      <Flash kind="ok">{ok}</Flash>
+      <div className="flex gap-2 my-4">
+        <button type="button" onClick={() => setMode('manual')} className={`text-xs font-semibold px-3 py-1.5 rounded-md ${mode === 'manual' ? 'bg-blue text-white' : 'border border-line text-ink-soft'}`}>
+          Type / Barcode Scanner Gun
+        </button>
+        <button type="button" onClick={() => setMode('camera')} className={`text-xs font-semibold px-3 py-1.5 rounded-md ${mode === 'camera' ? 'bg-blue text-white' : 'border border-line text-ink-soft'}`}>
+          Scan with device camera
+        </button>
+      </div>
+      {mode === 'manual' ? (
+        <>
+          <p className="text-xs text-ink-soft mb-3">Type the sticker code or scan its QR with a USB/Bluetooth scanner. A full sticker link or the code itself is accepted; press Enter to activate. The field stays focused for the next sticker.</p>
+          <form onSubmit={handleManualSubmit} className="flex gap-3 items-end">
+            <Field label="Scan or type reward sticker QR" className="flex-1">
+              <TextInput ref={inputRef} value={scanValue} onChange={(e) => setScanValue(e.target.value)} placeholder="Scan sticker QR or enter its code" autoFocus />
+            </Field>
+            <Button type="submit" variant="green">{busy ? 'Activating…' : 'Activate sticker'}</Button>
+          </form>
+        </>
+      ) : (
+        <div>
+          <p className="text-xs text-ink-soft mb-3">Point the camera at one printed reward sticker. It activates when recognized; keep scanning the next stickers.</p>
+          <QrScanner active={mode === 'camera'} onScan={handleCameraScan} />
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 // ------------------------------------------------------------------ printed stickers + cancel
 function StickersTab({ onChange }: { onChange: () => void }) {
   const [runs, setRuns] = useState<BarcodeRun[]>([]);
@@ -267,13 +359,14 @@ function StickersTab({ onChange }: { onChange: () => void }) {
     <>
       <Flash kind="err">{error}</Flash>
       <Flash kind="ok">{ok}</Flash>
-      <Table columns={['Run', 'Size', 'Serials', 'Printed', 'Waiting', 'Claimed', 'Cancelled', 'Created']} isEmpty={runs.length === 0} emptyLabel="No stickers printed yet.">
+      <Table columns={['Run', 'Size', 'Serials', 'Printed', 'Not activated', 'Ready to claim', 'Claimed', 'Cancelled', 'Created']} isEmpty={runs.length === 0} emptyLabel="No stickers printed yet.">
         {runs.map((r) => (
           <tr key={`${r.batchLabel}|${r.size}`} className="border-b border-line">
             <td className="py-2 px-2.5 font-semibold">{r.batchLabel || '—'}</td>
             <td className="py-2 px-2.5">{r.size}</td>
             <td className="py-2 px-2.5 mono text-xs">{r.firstSerial} → {r.lastSerial}</td>
             <td className="py-2 px-2.5">{r.total}</td>
+            <td className="py-2 px-2.5">{r.INACTIVE}</td>
             <td className="py-2 px-2.5">{r.ACTIVE}</td>
             <td className="py-2 px-2.5">{r.CLAIMED}</td>
             <td className="py-2 px-2.5">{r.VOID}</td>
