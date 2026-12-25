@@ -458,7 +458,9 @@ function useLabelPaper() {
   const [selectedPreset, setSelectedPreset] = useState(defaultPreset);
   const [columns, setColumns] = useState<1 | 2>(1);
   const [rollWidth, setRollWidth] = useState('102');
-  const [rotateDesign, setRotateDesign] = useState(false);
+  const [rotateDesign, setRotateDesign] = useState(
+    defaultPreset.width === 100 && defaultPreset.height === 70
+  );
   const { width, height } = selectedPreset;
   const minimumRollWidth = width * 2 + COMPACT_LABEL_GAP_MM;
   const measuredRollWidth = Number(rollWidth);
@@ -495,7 +497,9 @@ function useLabelPaper() {
               aria-pressed={selectedPreset?.key === preset.key}
               onClick={() => {
                 setSelectedPreset(preset);
-                setRotateDesign(preset.width === 100 && preset.height === 150);
+                setRotateDesign(
+                  preset.width === 100 && (preset.height === 70 || preset.height === 150)
+                );
                 if (preset.key === '50x50') setColumns(2);
                 if (preset.width * 2 + COMPACT_LABEL_GAP_MM > 108) setColumns(1);
               }}
@@ -828,7 +832,8 @@ function LabelSheet({ data, catalog, onClose }: { data: BatchLabels[]; catalog: 
           </div>
           <p className="text-xs text-ink-soft mt-2">
             The preview shows the selected label size, roll row, and rotation. Confirm the size in the print prompt and test one label before printing a batch.
-            Two-across printing is available only when both 50 mm labels fit the TSC's 108 mm print width. The printer driver still needs matching stock configured.
+            For a TSC TTP-244 Pro, select matching media and Landscape in the driver, use 100% / Actual size with margins off, and disable Fit to page.
+            Two-across printing is available only when both 50 mm labels fit the TSC's 108 mm print width.
           </p>
         </div>
         {data.length === 1 && data[0].mode === 'multi' && (
