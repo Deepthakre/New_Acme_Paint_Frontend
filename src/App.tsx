@@ -1,5 +1,5 @@
 import { Suspense, lazy } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useSearchParams } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -8,7 +8,7 @@ import { ROLE_HOME } from "./lib/constants";
 // Route-level code splitting: each page ships as its own chunk and is only
 // fetched when the user actually navigates there, instead of one big bundle
 // with e.g. the Manufacturing page's QR/Excel libraries loaded up front for
-// a customer who only ever visits /verify.
+// a painter who only visits the reward entry.
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const RegisterPage = lazy(() => import("./pages/RegisterPage"));
 const ManufacturingPage = lazy(
@@ -16,7 +16,6 @@ const ManufacturingPage = lazy(
 );
 const WarehousePage = lazy(() => import("./pages/warehouse/WarehousePage"));
 const DealerSalePage = lazy(() => import("./pages/crm/DealerSalePage"));
-const VerifyPage = lazy(() => import("./pages/verify/VerifyPage"));
 const DashboardPage = lazy(() => import("./pages/dashboard/DashboardPage"));
 const AccessoriesPage = lazy(
   () => import("./pages/accessories/AccessoriesPage"),
@@ -41,6 +40,12 @@ function RootRedirect() {
   if (initializing) return <RouteFallback />;
   if (!user) return <Navigate to="/login" replace />;
   return <Navigate to={ROLE_HOME[user.role] || "/login"} replace />;
+}
+
+function LegacyVerifyRedirect() {
+  const [searchParams] = useSearchParams();
+  const qr = searchParams.get("qr");
+  return <Navigate to={qr ? `/r?productQr=${encodeURIComponent(qr)}` : "/r"} replace />;
 }
 
 export default function App() {
@@ -78,10 +83,8 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
-              {/* Public on purpose: this is what opens when a customer scans the QR
-                  printed on the bucket. They won't have an account, so it must not
-                  sit behind ProtectedRoute — logged-in roles can still reach it fine. */}
-              <Route path="/verify" element={<VerifyPage />} />
+              {/* Old printed product-label links remain usable through the unified /r entry. */}
+              <Route path="/verify" element={<LegacyVerifyRedirect />} />
               {/* Painter reward programme: public pages (no staff login). The painter proves their mobile with an OTP.
                   /r/<code> is what the QR sticker inside the bucket opens. */}
               <Route path="/painter" element={<RewardRedeemPage />} />

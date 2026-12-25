@@ -69,11 +69,11 @@ export async function verifyQrString(qrString: string): Promise<VerifyResult> {
  * Builds the URL that actually gets encoded into the printed QR image.
  * Encoding a link (instead of the bare "id.sig" string) means a customer's
  * *default* phone camera app can scan the bucket and jump straight into the
- * Verify page with full product details, instead of just popping up plain
+ * product details on the unified /r entry, instead of just popping up plain
  * text they'd have to copy/paste in themselves.
  */
 export function verifyUrl(qrString: string): string {
-  return `${window.location.origin}/verify?qr=${encodeURIComponent(qrString)}`;
+  return `${window.location.origin}/r?productQr=${encodeURIComponent(qrString)}`;
 }
 
 export function nextProductId(counter: number): string {
@@ -90,13 +90,13 @@ export function nextBatchId(counter: number): string {
 
 /**
  * Every printed QR encodes a full verify link (see verifyUrl above) so a
- * customer's phone camera can jump straight to the Verify page. But every
+ * customer's phone camera can jump straight to product details on /r. But every
  * OTHER scan point in the app — Activate QR, Warehouse dispatch scan, Dealer
  * receive/sell/return scan — looks the code up as a bare product/carton ID,
  * not a URL. A HENEX (or any) 2D scanner reading a printed label therefore
  * types the *whole link* into those fields, which would never match on its
  * own. This pulls the real ID back out, whichever form it arrives in:
- *  - a full verify URL ("https://host/verify?qr=PRD-2026-000001.a1b2c3")
+ *  - a full product URL ("https://host/r?productQr=PRD-2026-000001.a1b2c3")
  *  - a signed qrString typed/scanned directly ("PRD-2026-000001.a1b2c3")
  *  - a bare ID typed by hand ("PRD-2026-000001" or "CTN-2026-00001")
  */
@@ -105,7 +105,7 @@ export function extractScannedId(raw: string | null | undefined): string {
   if (!value) return value;
   try {
     const url = new URL(value);
-    const qrParam = url.searchParams.get('qr');
+    const qrParam = url.searchParams.get('productQr') || url.searchParams.get('qr');
     if (qrParam) value = qrParam;
   } catch {
     // Not a URL — take it as typed/scanned already.

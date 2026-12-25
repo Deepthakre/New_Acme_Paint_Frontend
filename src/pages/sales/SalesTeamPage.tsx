@@ -1,8 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import PageShell from '../../components/layout/PageShell';
 import { Panel, Table, Flash, ProgressBar, Modal } from '../../components/ui/Misc';
 import { Field, Select, NumberInput } from '../../components/ui/Field';
 import Button, { LinkButton } from '../../components/ui/Button';
+import { IconPlus, IconUsers } from '../../components/ui/Icons';
 import StatusPill from '../../components/ui/StatusPill';
 import InvoiceCard from '../../components/ui/InvoiceCard';
 import { useAuth } from '../../context/AuthContext';
@@ -15,11 +17,31 @@ type SalesTab = 'book' | 'history';
 export default function SalesTeamPage() {
   const { user } = useAuth();
   const [tab, setTab] = useState<SalesTab>('book');
+  const [dealerNames, setDealerNames] = useState<string[]>(user?.dealers ?? []);
+  const [dealerNamesError, setDealerNamesError] = useState('');
+  const [dealerNamesLoading, setDealerNamesLoading] = useState(false);
+
+  const loadDealerNames = useCallback(async () => {
+    if (!user) return;
+    setDealerNamesLoading(true);
+    try {
+      const registeredNames = await api.listKnownDealerNames();
+      setDealerNames([...new Set([...(user.dealers ?? []), ...registeredNames])]);
+      setDealerNamesError('');
+    } catch (error) {
+      setDealerNamesError(error instanceof Error ? error.message : 'Could not load dealer names.');
+    } finally {
+      setDealerNamesLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => { void loadDealerNames(); }, [loadDealerNames]);
 
   if (!user) return null;
 
   return (
     <PageShell>
+      {dealerNamesError && <div className="mb-4"><Flash kind="err">{dealerNamesError}</Flash></div>}
       <div className="flex gap-2 mb-5">
         {(
           [
@@ -36,8 +58,8 @@ export default function SalesTeamPage() {
           </button>
         ))}
       </div>
-      {tab === 'book' && <BookOrderTab user={user} />}
-      {tab === 'history' && <DealerHistoryTab user={user} />}
+      {tab === 'book' && <BookOrderTab user={user} dealerNames={dealerNames} dealerNamesLoading={dealerNamesLoading} onRefreshDealerNames={loadDealerNames} />}
+      {tab === 'history' && <DealerHistoryTab user={user} dealerNames={dealerNames} dealerNamesLoading={dealerNamesLoading} onRefreshDealerNames={loadDealerNames} />}
     </PageShell>
   );
 }
@@ -49,7 +71,7 @@ interface CartLine {
   mrp: number | null;
 }
 
-function BookOrderTab({ user }: { user: User }) {
+function BookOrderTab({ user, dealerNames, dealerNamesLoading, onRefreshDealerNames }: { user: User; dealerNames: string[]; dealerNamesLoading: boolean; onRefreshDealerNames: () => Promise<void> }) {
   const [catalog, setCatalog] = useState<ProductCatalogItem[]>([]);
   const [dealer, setDealer] = useState(user.dealers?.[0] || '');
   const [product, setProduct] = useState('');
@@ -60,8 +82,11 @@ function BookOrderTab({ user }: { user: User }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
-
   const availableSizes = catalog.find((p) => p.name === product)?.sizes || [];
+
+  useEffect(() => {
+    if (!dealer && dealerNames.length) setDealer(dealerNames[0]);
+  }, [dealer, dealerNames]);
 
   async function refresh() {
     const all = await api.listOrders();
@@ -108,6 +133,10 @@ function BookOrderTab({ user }: { user: User }) {
     e.preventDefault();
     setError('');
     setMsg('');
+    if (!dealer) {
+      setError('Register or select a dealer before booking an order.');
+      return;
+    }
     const items: OrderItemInput[] =
       cart.length > 0 ? cart : product && size && qty ? [{ product, size, qty: Number(qty), mrp: mrp !== '' ? Number(mrp) : null }] : [];
     if (items.length === 0) {
@@ -138,13 +167,38 @@ function BookOrderTab({ user }: { user: User }) {
         <Flash kind="err">{error}</Flash>
         <Flash kind="ok">{msg}</Flash>
         <br />
-        <Field label="Dealer" className="mb-4 max-w-xs">
-          <Select value={dealer} onChange={(e) => setDealer(e.target.value)}>
-            {(user.dealers || []).map((d) => (
-              <option key={d}>{d}</option>
-            ))}
-          </Select>
-        </Field>
+        <div className="mb-5 flex flex-col gap-4 rounded-2xl border border-line bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue/10 text-blue">
+              <IconUsers className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <div className="font-semibold text-ink">Dealer network</div>
+              <div className="text-xs text-ink-soft">
+                {dealerNames.length} dealer{dealerNames.length === 1 ? '' : 's'} available for orders
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/register?role=dealer&mode=salesrep"
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-blue px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2"
+            >
+              <IconPlus className="h-4 w-4" />
+              Register New Dealer
+            </Link>
+            <RefreshDealersButton busy={dealerNamesLoading} onClick={() => void onRefreshDealerNames()} />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-3 items-end mb-4">
+          <Field label="Dealer" className="max-w-xs flex-1">
+            <Select value={dealer} onChange={(e) => setDealer(e.target.value)}>
+              {!dealerNames.length && <option value="">No registered dealers yet</option>}
+              {dealerNames.map((d) => <option key={d} value={d}>{d}</option>)}
+            </Select>
+          </Field>
+        </div>
 
         <div className="flex flex-wrap gap-4 items-end mb-3">
           <Field label="Product">
@@ -197,7 +251,7 @@ function BookOrderTab({ user }: { user: User }) {
         )}
 
         <form onSubmit={handleBook}>
-          <Button type="submit" variant="blue" disabled={catalog.length === 0}>
+          <Button type="submit" variant="blue" disabled={catalog.length === 0 || !dealer}>
             Book Order{cart.length > 1 ? ` (${cart.length} products)` : ''}
           </Button>
         </form>
@@ -226,11 +280,31 @@ function BookOrderTab({ user }: { user: User }) {
   );
 }
 
-function DealerHistoryTab({ user }: { user: User }) {
+function RefreshDealersButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy}
+      className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:border-blue hover:text-blue disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2"
+    >
+      <svg className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4m-4 5a8 8 0 0 0 14.9 3M20 20v-4h-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {busy ? 'Refreshing…' : 'Refresh Dealers'}
+    </button>
+  );
+}
+
+function DealerHistoryTab({ user, dealerNames, dealerNamesLoading, onRefreshDealerNames }: { user: User; dealerNames: string[]; dealerNamesLoading: boolean; onRefreshDealerNames: () => Promise<void> }) {
   const [dealer, setDealer] = useState(user.dealers?.[0] || '');
   const [history, setHistory] = useState<DealerPurchaseHistory | null>(null);
   const [dealerProfile, setDealerProfile] = useState<DealerProfile | null>(null);
   const [openInvoice, setOpenInvoice] = useState<LedgerEntry | null>(null);
+
+  useEffect(() => {
+    if (!dealer && dealerNames.length) setDealer(dealerNames[0]);
+  }, [dealer, dealerNames]);
 
   useEffect(() => {
     if (dealer) {
@@ -244,13 +318,15 @@ function DealerHistoryTab({ user }: { user: User }) {
     <>
       <Panel title={`📜 Purchase History — ${dealer || 'Select a dealer'}`}>
         <br />
-        <Field label="Dealer" className="mb-4 max-w-xs">
-          <Select value={dealer} onChange={(e) => setDealer(e.target.value)}>
-            {(user.dealers || []).map((d) => (
-              <option key={d}>{d}</option>
-            ))}
-          </Select>
-        </Field>
+        <div className="flex flex-wrap gap-3 items-end mb-4">
+          <Field label="Dealer" className="max-w-xs flex-1">
+            <Select value={dealer} onChange={(e) => setDealer(e.target.value)}>
+              {!dealerNames.length && <option value="">No registered dealers yet</option>}
+              {dealerNames.map((d) => <option key={d} value={d}>{d}</option>)}
+            </Select>
+          </Field>
+          <RefreshDealersButton busy={dealerNamesLoading} onClick={() => void onRefreshDealerNames()} />
+        </div>
 
         {history && (
           <>

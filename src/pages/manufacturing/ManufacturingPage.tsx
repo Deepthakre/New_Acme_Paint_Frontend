@@ -458,7 +458,9 @@ function useLabelPaper() {
   const [selectedPreset, setSelectedPreset] = useState(defaultPreset);
   const [columns, setColumns] = useState<1 | 2>(1);
   const [rollWidth, setRollWidth] = useState('102');
-  const [rotateDesign, setRotateDesign] = useState(false);
+  const [rotateDesign, setRotateDesign] = useState(
+    defaultPreset.width === 100 && defaultPreset.height === 70
+  );
   const { width, height } = selectedPreset;
   const minimumRollWidth = width * 2 + COMPACT_LABEL_GAP_MM;
   const measuredRollWidth = Number(rollWidth);

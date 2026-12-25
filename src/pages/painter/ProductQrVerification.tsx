@@ -1,6 +1,4 @@
 import { useState, useEffect, useCallback, type ReactNode } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import PageShell from '../../components/layout/PageShell';
 import { Panel, Flash } from '../../components/ui/Misc';
 import { Field, TextInput } from '../../components/ui/Field';
 import Button from '../../components/ui/Button';
@@ -18,10 +16,9 @@ function DetailRow({ label, value, mono, className = '' }: { label: string; valu
   );
 }
 
-export default function VerifyPage() {
+export default function ProductQrVerification({ initialQr = '' }: { initialQr?: string }) {
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
-  const [qrString, setQrString] = useState(searchParams.get('qr') || '');
+  const [qrString, setQrString] = useState(initialQr);
   const [result, setResult] = useState<VerifyProductFound | null>(null);
   const [tamperFlag, setTamperFlag] = useState(false);
   const [error, setError] = useState('');
@@ -58,7 +55,7 @@ export default function VerifyPage() {
   // Lets a logged-in factory/warehouse user activate a unit right from this
   // same scan — without this, scanning a freshly printed label here (which
   // is exactly what happens by default, since the printed QR encodes this
-  // /verify link) never marks the unit active, because activation is
+  // product-label link) never marks the unit active, because activation is
   // otherwise ONLY reachable from Manufacturing → "Activate QR", a separate
   // tab the scanner never lands on. Still a deliberate, explicit click —
   // nothing here activates automatically just from opening the page.
@@ -78,12 +75,11 @@ export default function VerifyPage() {
   }
 
   useEffect(() => {
-    const fromLink = searchParams.get('qr');
-    if (fromLink) runVerify(fromLink);
-  }, [searchParams, runVerify]);
+    if (initialQr) runVerify(initialQr);
+  }, [initialQr, runVerify]);
 
   return (
-    <PageShell>
+    <>
       <Panel title="Verify Your Paint" subtitle="Scan the QR printed on the bucket label to confirm it is genuine.">
         <Flash kind="err">{error}</Flash>
         <form onSubmit={(e) => { e.preventDefault(); runVerify(qrString); }} className="flex flex-wrap gap-4 items-end mb-2">
@@ -130,12 +126,8 @@ export default function VerifyPage() {
             )}
           </Panel>
 
-          <Panel title="🎨 Are you a painter?" subtitle="Earn cashback on genuine ACME buckets.">
-            <p className="text-sm text-ink-soft mb-3">Open the bucket and scan the separate reward QR inside the lid..</p>
-            <Link to="/r" className="text-blue font-semibold text-sm">Claim a reward →</Link>
-          </Panel>
         </>
       )}
-    </PageShell>
+    </>
   );
 }

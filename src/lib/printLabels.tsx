@@ -192,7 +192,7 @@ export function buildLabelsHtml(
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Labels</title><style>
     :root { --compact-label-spacing:${spacingMm}mm; --compact-label-font-scale:${fontScale}; }
     @page {
-      size: ${printPageWidth}mm ${width === 100 && height === 100 ? 70 : printPageHeight}mm;
+      size: ${printPageWidth}mm ${printPageHeight}mm;
       margin: 0;
     }
     * { box-sizing: border-box; }
@@ -203,8 +203,8 @@ export function buildLabelsHtml(
       print-color-adjust: exact;
     }
     .label-row {
-      width: ${width === 100 && height === 100 ? 100 : pageWidth}mm;
-      height: ${width === 100 && height === 100 ? 70 : printLabelHeight}mm;
+      width: ${pageWidth}mm;
+      height: ${printLabelHeight}mm;
       display:flex; flex-flow:row nowrap; gap: ${COMPACT_LABEL_GAP_MM}mm;
       justify-content: ${paper.columns === 2 ? 'center' : 'start'}; overflow:hidden;
       page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid;
@@ -225,8 +225,8 @@ export function buildLabelsHtml(
     ` : ''}
     .label {
       position: relative;
-      width: ${width === 100 && height === 100 ? 100 : width}mm;
-      height: ${width === 100 && height === 100 ? 70 : printLabelHeight}mm;
+      width: ${width}mm;
+      height: ${printLabelHeight}mm;
       padding: ${padY}mm ${padX}mm;
       flex: 0 0 ${width}mm;
       display: flex; flex-direction: ${isLandscape ? 'row' : 'column'}; align-items: flex-start; gap: ${gap}mm;

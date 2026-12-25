@@ -5,11 +5,12 @@ import { useToast } from '../context/ToastContext';
 import Button from '../components/ui/Button';
 import { Field, TextInput, Select } from '../components/ui/Field';
 import { ApiRequestError } from '../lib/apiClient';
+import * as api from '../lib/apiClient';
 import { PASSWORD_RULES, validateRegistration, type FieldErrors, type RegisterForm } from '../lib/validation';
 import type { RegisterPayload, Role } from '../types';
 
 const SELF_REGISTER_ROLES: Role[] = ['dealer', 'customer', 'salesrep'];
-const ROLE_HOME: Partial<Record<Role, string>> = { dealer: '/dealer-sale', salesrep: '/sales-team', customer: '/verify' };
+const ROLE_HOME: Partial<Record<Role, string>> = { dealer: '/dealer-sale', salesrep: '/sales-team', customer: '/r' };
 
 function isSelfRegisterRole(value: string | null): value is Role {
   return SELF_REGISTER_ROLES.includes(value as Role);
@@ -36,12 +37,13 @@ function PasswordChecklist({ value }: { value: string }) {
 }
 
 export default function RegisterPage() {
-  const { register } = useAuth();
+  const { register, user, initializing } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const salesRepRegistration = searchParams.get('mode') === 'salesrep';
   const roleParam = searchParams.get('role');
-  const initialRole: Role = isSelfRegisterRole(roleParam) ? roleParam : 'dealer';
+  const initialRole: Role = salesRepRegistration ? 'dealer' : isSelfRegisterRole(roleParam) ? roleParam : 'dealer';
   const [role, setRole] = useState<Role>(initialRole);
   const [form, setForm] = useState<RegisterForm>({
     username: '', password: '', businessName: '', owner: '', fullName: '', mobile: '', address: '',
@@ -96,17 +98,29 @@ export default function RegisterPage() {
     }
 
     // Send only the fields that belong to this account type, trimmed.
-    const base = { role, username: form.username.trim(), password: form.password, mobile: form.mobile.trim() };
-    const payload: RegisterPayload =
-      role === 'dealer'
-        ? { ...base, businessName: form.businessName.trim(), owner: form.owner.trim(), address: form.address.trim() }
-        : { ...base, fullName: form.fullName.trim() };
-
     setBusy(true);
     try {
-      await register(payload);
-      toast.success('Account created successfully. Welcome aboard!');
-      navigate(ROLE_HOME[role] || '/verify');
+      if (salesRepRegistration) {
+        await api.registerDealerForSalesRep({
+          username: form.username.trim(),
+          password: form.password,
+          businessName: form.businessName.trim(),
+          owner: form.owner.trim(),
+          mobile: form.mobile.trim(),
+          address: form.address.trim(),
+        });
+        toast.success('Dealer account created. Share the sign-in details securely with the dealer.');
+        navigate('/sales-team');
+      } else {
+        const base = { role, username: form.username.trim(), password: form.password, mobile: form.mobile.trim() };
+        const payload: RegisterPayload =
+          role === 'dealer'
+            ? { ...base, businessName: form.businessName.trim(), owner: form.owner.trim(), address: form.address.trim() }
+            : { ...base, fullName: form.fullName.trim() };
+        await register(payload);
+        toast.success('Account created successfully. Welcome aboard!');
+        navigate(ROLE_HOME[role] || '/r');
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Registration failed. Please try again.';
       if (err instanceof ApiRequestError) {
@@ -127,27 +141,53 @@ export default function RegisterPage() {
     }
   }
 
+  if (salesRepRegistration && initializing) {
+    return <div className="auth-page-simple"><div className="auth-form-card wide text-sm text-ink-soft">Checking your Sales Rep session…</div></div>;
+  }
+
+  if (salesRepRegistration && user?.role !== 'salesrep') {
+    return (
+      <div className="auth-page-simple">
+        <div className="auth-form-card wide">
+          <h1 className="text-[20px] font-semibold text-ink tracking-tightish mb-2">Sales Rep sign-in required</h1>
+          <p className="text-ink-soft text-[13px] mb-5 leading-relaxed">
+            Sign in with a Sales Rep account to register a dealer on their behalf.
+          </p>
+          <Link to="/login" className="text-blue font-semibold">Sign in</Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="auth-page-simple">
       <div className="auth-form-card wide">
-        <h1 className="text-[20px] font-semibold text-ink tracking-tightish mb-1">Create an account</h1>
-        <p className="text-ink-soft text-[13px] mb-6 leading-relaxed">Dealers, sales reps, and customers can self-register here. Admin and Warehouse accounts are provisioned by the admin.</p>
+        <h1 className="text-[20px] font-semibold text-ink tracking-tightish mb-1">
+          {salesRepRegistration ? 'Register a dealer' : 'Create an account'}
+        </h1>
+        <p className="text-ink-soft text-[13px] mb-6 leading-relaxed">
+          {salesRepRegistration
+            ? 'Enter the dealer business and sign-in details. The dealer will appear in the Dealer selector when you return to Sales Team.'
+            : 'Dealers, sales reps, and customers can self-register here. Admin and Warehouse accounts are provisioned by the admin.'}
+        </p>
 
         {/* noValidate: our own checks (with clear messages) run instead of the browser's generic bubbles. */}
         <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-          <Field label="Account type">
-            <Select
-              value={role}
-              onChange={(e) => {
-                setRole(e.target.value as Role);
-                setErrors({});
-              }}
-            >
-              <option value="dealer">Dealer</option>
-              <option value="salesrep">Sales Rep</option>
-              <option value="customer">Customer</option>
-            </Select>
-          </Field>
+          {!salesRepRegistration && (
+            <Field label="Account type">
+              <Select
+                value={role}
+                onChange={(e) => {
+                  setRole(e.target.value as Role);
+                  setErrors({});
+                }}
+              >
+                <option value="dealer">Dealer</option>
+                <option value="salesrep">Sales Rep</option>
+                <option value="customer">Customer</option>
+              </Select>
+            </Field>
+          )}
 
           {role === 'dealer' ? (
             <>
@@ -184,25 +224,27 @@ export default function RegisterPage() {
               required
             />
           </Field>
-          <Field label="Choose a username" error={errors.username}>
+          <Field label={salesRepRegistration ? 'Dealer username' : 'Choose a username'} error={errors.username}>
             <TextInput {...bind('username')} autoComplete="username" placeholder="letters, numbers, . _ -" required />
           </Field>
-          <Field label="Choose a password" error={errors.password}>
+          <Field label={salesRepRegistration ? 'Initial dealer password' : 'Choose a password'} error={errors.password}>
             <TextInput type="password" {...bind('password')} autoComplete="new-password" required />
           </Field>
           <PasswordChecklist value={form.password} />
 
           <Button type="submit" disabled={busy} className="w-full mt-2">
-            {busy ? 'Creating…' : 'Create account'}
+            {busy ? 'Creating…' : salesRepRegistration ? 'Register dealer' : 'Create account'}
           </Button>
         </form>
 
-        <p className="text-center text-[13px] text-ink-soft mt-5">
-          Already have an account?{' '}
-          <Link to="/login" className="text-blue font-semibold">
-            Sign in
-          </Link>
-        </p>
+        {!salesRepRegistration && (
+          <p className="text-center text-[13px] text-ink-soft mt-5">
+            Already have an account?{' '}
+            <Link to="/login" className="text-blue font-semibold">
+              Sign in
+            </Link>
+          </p>
+        )}
       </div>
     </div>
   );

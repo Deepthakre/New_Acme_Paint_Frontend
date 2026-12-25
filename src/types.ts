@@ -51,6 +51,15 @@ export interface RegisterPayload {
   address?: string;
 }
 
+export interface SalesRepDealerRegistrationPayload {
+  username: string;
+  password: string;
+  businessName: string;
+  owner: string;
+  mobile: string;
+  address: string;
+}
+
 export interface DealerProfile {
   businessName: string;
   owner?: string;
@@ -436,6 +445,14 @@ export interface RewardBarcodeActivationResult {
   serial: string;
   size: string;
   alreadyActive: boolean;
+}
+
+export interface ActiveRewardBarcode {
+  serial: string;
+  size: string;
+  batchLabel: string;
+  status: 'ACTIVE';
+  updatedAt: string;
 }
 
 export interface RewardClaimRow {

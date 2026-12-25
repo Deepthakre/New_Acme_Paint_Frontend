@@ -8,7 +8,7 @@ import * as api from '../../lib/apiClient';
 import { barcodesCsv, DEFAULT_STICKER_PAPER, downloadText, isLocalUrl, isStickerPaperValid, MAX_ROLL_WIDTH_MM, minRollWidth, pageSizeMm, printRewardStickers, publicBaseUrl, STICKER_CSS, stickerRowPreview, type StickerPaper } from '../../lib/printRewardStickers';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { SIZE_OPTIONS } from '../../lib/constants';
-import { formatPaise, type BarcodeRun, type GenerateBarcodesResult, type PainterAdminRow, type RewardClaimRow, type RewardRate, type RewardStats } from '../../types';
+import { formatPaise, type ActiveRewardBarcode, type BarcodeRun, type GenerateBarcodesResult, type PainterAdminRow, type RewardClaimRow, type RewardRate, type RewardStats } from '../../types';
 
 type Tab = 'claims' | 'rates' | 'generate' | 'activate' | 'stickers' | 'painters';
 const TABS: [Tab, string][] = [['claims', 'Claims & payouts'], ['rates', 'Reward rates'], ['generate', 'Generate & print'], ['activate', 'Activate stickers'], ['stickers', 'Printed stickers'], ['painters', 'Painters']];
@@ -261,9 +261,30 @@ function ActivateStickersTab({ onChange }: { onChange: () => void }) {
   const [error, setError] = useState('');
   const [ok, setOk] = useState('');
   const [busy, setBusy] = useState(false);
+  const [activeRows, setActiveRows] = useState<ActiveRewardBarcode[]>([]);
+  const [activePage, setActivePage] = useState(1);
+  const [activeHasNext, setActiveHasNext] = useState(false);
+  const [activeLoading, setActiveLoading] = useState(false);
+  const [activeListError, setActiveListError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const scanQueueRef = useRef<string[]>([]);
   const processingScansRef = useRef(false);
+
+  const loadActive = useCallback(async (page = activePage) => {
+    setActiveLoading(true);
+    setActiveListError('');
+    try {
+      const result = await api.listActiveRewardBarcodes({ page, limit: 10 });
+      setActiveRows(result.data);
+      setActiveHasNext(result.pagination.hasNextPage);
+    } catch (err) {
+      setActiveListError(errMsg(err));
+    } finally {
+      setActiveLoading(false);
+    }
+  }, [activePage]);
+
+  useEffect(() => { void loadActive(activePage); }, [activePage, loadActive]);
 
   const activate = useCallback(async (value: string) => {
     const code = value.trim();
@@ -293,9 +314,13 @@ function ActivateStickersTab({ onChange }: { onChange: () => void }) {
     }
     processingScansRef.current = false;
     setBusy(false);
-    if (activatedAny) onChange();
+    if (activatedAny) {
+      onChange();
+      if (activePage === 1) await loadActive(1);
+      else setActivePage(1);
+    }
     if (mode === 'manual') inputRef.current?.focus();
-  }, [mode, onChange]);
+  }, [activePage, loadActive, mode, onChange]);
 
   async function handleManualSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -337,6 +362,22 @@ function ActivateStickersTab({ onChange }: { onChange: () => void }) {
           <QrScanner active={mode === 'camera'} onScan={handleCameraScan} />
         </div>
       )}
+      <div className="mt-6">
+        <h3 className="text-base font-semibold mb-3">Activated stickers</h3>
+        <Flash kind="err">{activeListError}</Flash>
+        <Table columns={['Sticker', 'Bucket size', 'Run', 'Status', 'Activated']} isEmpty={activeRows.length === 0} emptyLabel={activeLoading ? 'Loading activated stickers…' : 'No active stickers yet.'}>
+          {activeRows.map((sticker) => (
+            <tr key={sticker.serial} className="border-b border-line">
+              <td className="py-2 px-2.5 mono">{sticker.serial}</td>
+              <td className="py-2 px-2.5">{sticker.size}</td>
+              <td className="py-2 px-2.5">{sticker.batchLabel || '—'}</td>
+              <td className="py-2 px-2.5"><StatusPill status={sticker.status} /></td>
+              <td className="py-2 px-2.5 text-xs">{fmt(sticker.updatedAt)}</td>
+            </tr>
+          ))}
+        </Table>
+        <Pager page={activePage} hasNext={activeHasNext} onPage={setActivePage} />
+      </div>
     </Panel>
   );
 }
