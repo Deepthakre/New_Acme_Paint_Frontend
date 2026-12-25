@@ -31,7 +31,6 @@ export const LABEL_TEMPLATES = [
 
 export type LabelTemplate = (typeof LABEL_TEMPLATES)[number]['id'];
 export const COMPACT_LABEL_GAP_MM = 0;
-const COMPACT_LABEL_ROW_GAP_MM = 2;
 
 export interface CompactLabelOptions {
   spacingMm: number;
@@ -175,19 +174,15 @@ export function buildLabelsHtml(
     rows.push(`<div class="label-row">${labelMarkup.slice(index, index + paper.columns).join('')}</div>`);
   }
 
-  const compactPages: string[] = [];
-  if (isCompactSquare) {
-    for (let index = 0; index < labelMarkup.length; index += 4) {
-      compactPages.push(`<div class="compact-sheet-page">${labelMarkup.slice(index, index + 4).join('')}</div>`);
-    }
-  }
+  const compactRowCount = Math.ceil(labels.length / 2);
+  const compactSheetHeight = Math.max(1, compactRowCount) * height;
   const compactBody = isCompactSquare
-    ? compactPages.join('')
+    ? (paper.columns === 2
+      ? `<div class="print-small-sheet">${labelMarkup.join('')}</div>`
+      : `<div class="print-single-sheet">${labelMarkup.join('')}</div>`)
     : rows.join('');
-  const compactPageRows = Math.ceil(4 / paper.columns);
-  const compactPageHeight = compactPageRows * height + (compactPageRows - 1) * COMPACT_LABEL_ROW_GAP_MM;
   const printPageHeight = isCompactSquare
-    ? compactPageHeight
+    ? (paper.columns === 2 ? compactSheetHeight : height)
     : printLabelHeight;
   const printPageWidth = isCompactSquare && paper.columns === 1 ? width : pageWidth;
 
@@ -208,15 +203,16 @@ export function buildLabelsHtml(
     }
     .label-row:last-child { page-break-after: auto; break-after: auto; }
     ${isCompactSquare ? `
-    .compact-sheet-page {
-      display:grid; direction:ltr; grid-template-columns:repeat(${paper.columns}, ${width}mm);
-      grid-auto-rows:${height}mm; column-gap:${paper.columns === 2 ? COMPACT_LABEL_GAP_MM : 0}mm;
-      row-gap:${COMPACT_LABEL_ROW_GAP_MM}mm;
+    .print-small-sheet {
+      display:grid; direction:ltr; grid-template-columns:repeat(2, ${width}mm);
+      grid-auto-rows:${height}mm; column-gap:${COMPACT_LABEL_GAP_MM}mm; row-gap:0;
       justify-content:center; align-content:start;
-      width:${pageWidth}mm; height:${compactPageHeight}mm; overflow:hidden;
-      break-after:page; page-break-after:always; break-inside:avoid; page-break-inside:avoid;
+      width:${pageWidth}mm; height:${compactSheetHeight}mm; overflow:hidden;
+      break-inside:avoid; page-break-inside:avoid;
     }
-    .compact-sheet-page:last-child { break-after:auto; page-break-after:auto; }
+    .print-single-sheet { display:block; width:${width}mm; }
+    .print-single-sheet .label { break-after:page; page-break-after:always; }
+    .print-single-sheet .label:last-child { break-after:auto; page-break-after:auto; }
     .compact-square { border: 0; box-sizing: border-box; }
     ` : ''}
     .label {
