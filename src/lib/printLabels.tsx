@@ -126,7 +126,9 @@ export function buildLabelsHtml(
   const isLargePortrait = width === 100 && height === 150;
   const isSmallPortrait = width === 70 && height === 100;
   const isProductLabel = width === 100 && (height === 70 || height === 100);
-  const rotateDesign = isLargePortrait ? !previewUnrotated : paper.rotate && isProductLabel;
+  const rotateDesign = isLargePortrait
+    ? !previewUnrotated
+    : paper.rotate && isProductLabel && height === 100;
   const isLargeProduct = (width === 100 && (height === 70 || height === 100)) ||
     (isLargePortrait && rotateDesign);
   const isShortHeight = width === 100 && height === 70;
