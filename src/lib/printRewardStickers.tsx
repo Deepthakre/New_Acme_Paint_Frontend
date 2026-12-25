@@ -17,7 +17,7 @@ export const rewardUrl = (code: string) => `${publicBaseUrl()}/r/${code}`;
 export const isLocalUrl = () => /localhost|127\.0\.0\.1|^http:\/\/192\.168\./.test(publicBaseUrl());
 
 export const STICKER_TITLE = 'PAINTER REWARD COUPON';
-export const STICKER_SCAN_TEXT = 'Please scan';
+export const STICKER_SCAN_TEXT = 'PLEASE SCAN';
 
 /** Size of one sticker, and the roll layout used on the TSC TTP-244 Pro (max print width 108 mm). */
 export const STICKER_SIZE_MM = 50;
@@ -52,10 +52,10 @@ export function stickerMarkup(c: PrintableBarcode): string {
 }
 
 export const STICKER_CSS = `
-  .s { position: relative; flex: 0 0 ${STICKER_SIZE_MM}mm; width: ${STICKER_SIZE_MM}mm; height: ${STICKER_SIZE_MM}mm; box-sizing: border-box; border: .2mm solid #888; padding: 2.5mm 2mm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; overflow: hidden; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .s { position: relative; flex: 0 0 ${STICKER_SIZE_MM}mm; width: ${STICKER_SIZE_MM}mm; height: ${STICKER_SIZE_MM}mm; box-sizing: border-box; border: .2mm solid #888; padding: 2.5mm 2mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5mm; overflow: hidden; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .s .h { width: 100%; font-size: 3.1mm; font-weight: 800; letter-spacing: .05mm; text-align: center; line-height: 1; white-space: nowrap; }
   .s .qr svg { width: 35mm; height: 35mm; display: block; }
-  .s .t { font-size: 3mm; font-style: italic; text-align: center; line-height: 1; }
+  .s .t { width: 100%; font-size: 3.1mm; font-weight: 800; letter-spacing: .05mm; text-align: center; line-height: 1; }
 `;
 
 /** One roll row (1 or 2 stickers). Plain flex row, no width or rotation here: the parent div has those. */
