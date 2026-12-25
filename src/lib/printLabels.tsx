@@ -124,13 +124,14 @@ export function buildLabelsHtml(
   const pageWidth = paper.columns === 2 ? paper.rollWidth : width;
   const isCompactSquare = width === 50 && height === 50;
   const isLargePortrait = width === 100 && height === 150;
+  const isSmallPortrait = width === 70 && height === 100;
   const isProductLabel = width === 100 && (height === 70 || height === 100);
   const rotateDesign = isLargePortrait ? !previewUnrotated : paper.rotate && isProductLabel;
   const isLargeProduct = (width === 100 && (height === 70 || height === 100)) ||
     (isLargePortrait && rotateDesign);
   const isShortHeight = width === 100 && height === 70;
   const printLabelHeight = height;
-  const isStructuredProductLabel = isProductLabel || isLargePortrait;
+  const isStructuredProductLabel = isProductLabel || isLargePortrait || isSmallPortrait;
   const isLandscape = width > height;
   const rotatedBoxWidth = height;
   const rotatedBoxHeight = width;
@@ -149,12 +150,12 @@ export function buildLabelsHtml(
         <QRCodeSVG value={l.qrValue} size={256} level="M" includeMargin={true} />
       );
       if (isStructuredProductLabel || isCompactSquare) {
-        const portraitLayout = isLargePortrait && !rotateDesign;
+        const portraitLayout = (isLargePortrait || isSmallPortrait) && !rotateDesign;
         const productLabel = renderProductLabel(l, `<div class="qr">${svg}</div>`, isCompactSquare, portraitLayout, isLargeProduct, isLargePortrait && rotateDesign, isLargePortrait && rotateDesign);
         const contents = rotateDesign
           ? `<div class="rotated-content product-rotated-content">${productLabel}</div>`
           : productLabel;
-        return `<section class="label product-label-section${isCompactSquare ? ` compact-product template-${template}` : ''}${isLargeProduct ? ' large-product' : ''}${isShortHeight ? ' short-height' : ''}${portraitLayout ? ' large-portrait' : ''}${isLargePortrait && rotateDesign ? ' rotated-professional' : ''}${rotateDesign ? ' rotated-label' : ''}">${contents}</section>`;
+        return `<section class="label product-label-section${isCompactSquare ? ` compact-product template-${template}` : ''}${isLargeProduct ? ' large-product' : ''}${isShortHeight ? ' short-height' : ''}${portraitLayout ? ` large-portrait${isSmallPortrait ? ' small-portrait' : ''}` : ''}${isLargePortrait && rotateDesign ? ' rotated-professional' : ''}${rotateDesign ? ' rotated-label' : ''}">${contents}</section>`;
       }
       const rowMarkup = l.rows
         .map(([k, v, pairedKey, pairedValue]) => {
@@ -490,6 +491,23 @@ export function buildLabelsHtml(
     .large-portrait .product-address { margin-top:1.5mm; }
     .large-portrait .product-contacts { column-gap:2mm; row-gap:1.2mm; }
     .large-portrait .product-note { margin-top:1.5mm; font-size:10px; }
+    .small-portrait .product-label { gap:.8mm; padding:2mm; }
+    .small-portrait .product-header { display:none; }
+    .small-portrait .product-name-box { padding:0 0 .6mm; }
+    .small-portrait .product-name-box .v { font-size:16px; }
+    .small-portrait .product-identifiers { gap:.6mm 1.5mm; }
+    .small-portrait .product-identifier { gap:.6mm; padding-bottom:.5mm; }
+    .small-portrait .product-identifier .k { font-size:8.5px; }
+    .small-portrait .product-identifier .v { font-size:10px; }
+    .small-portrait .product-main { flex:0 0 32mm; padding:0; }
+    .small-portrait .product-qr { flex:0 0 32mm; width:32mm; height:32mm; }
+    .small-portrait .product-price { padding:.8mm 2mm; font-size:10px; }
+    .small-portrait .product-price .k { font-size:10px; }
+    .small-portrait .product-price .v { font-size:15px; }
+    .small-portrait .product-footer { padding-top:.8mm; font-size:8px; line-height:1.1; }
+    .small-portrait .product-address,
+    .small-portrait .product-note { margin-top:.5mm; }
+    .small-portrait .product-contacts { column-gap:1mm; row-gap:.5mm; }
     .product-rotated-content {
       width:${rotatedBoxWidth}mm; height:${rotatedBoxHeight}mm; display:block; padding:0;
     }
