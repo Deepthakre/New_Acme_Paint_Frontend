@@ -458,7 +458,9 @@ function useLabelPaper() {
   const [selectedPreset, setSelectedPreset] = useState(defaultPreset);
   const [columns, setColumns] = useState<1 | 2>(1);
   const [rollWidth, setRollWidth] = useState('102');
-  const [rotateDesign, setRotateDesign] = useState(false);
+  const [rotateDesign, setRotateDesign] = useState(
+    defaultPreset.width === 100 && defaultPreset.height === 70
+  );
   const { width, height } = selectedPreset;
   const minimumRollWidth = width * 2 + COMPACT_LABEL_GAP_MM;
   const measuredRollWidth = Number(rollWidth);
@@ -496,7 +498,7 @@ function useLabelPaper() {
               aria-pressed={selectedPreset?.key === preset.key}
               onClick={() => {
                 setSelectedPreset(preset);
-                setRotateDesign(false);
+                setRotateDesign(preset.width === 100 && preset.height === 70);
                 if (preset.key === '50x50') setColumns(2);
                 if (preset.width * 2 + COMPACT_LABEL_GAP_MM > 108) setColumns(1);
               }}
@@ -828,7 +830,7 @@ function LabelSheet({ data, catalog, onClose }: { data: BatchLabels[]; catalog: 
             />
           </div>
           <p className="text-xs text-ink-soft mt-2">
-            The 100 × 70 mm layout prints in landscape without rotation. In the print dialog, choose matching 100 × 70 mm stock, Landscape, 100% / Actual size, and no margins; disable Fit to page. Test one label before printing a batch.
+            The 100 × 70 mm layout rotates the design to print correctly across the full card. In the print dialog, choose matching 100 × 70 mm stock, Landscape, 100% / Actual size, and no margins; disable Fit to page. Test one label before printing a batch.
             Two-across printing is available only when both 50 mm labels fit the TSC's 108 mm print width. The printer driver still needs matching stock configured.
           </p>
         </div>
