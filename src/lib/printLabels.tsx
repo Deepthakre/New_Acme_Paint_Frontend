@@ -361,6 +361,12 @@ export function buildLabelsHtml(
     .short-height .product-footer { display:flex; flex-direction:column; gap:.6mm; }
     .short-height .product-address { margin-top:0; }
     .short-height .product-contacts { column-gap:1.5mm; row-gap:.4mm; }
+    .rotated-label.short-height .product-main {
+      max-height:none; align-items:stretch;
+    }
+    .rotated-label.short-height .product-details {
+      align-self:stretch; justify-content:space-between;
+    }
     .short-height .product-detail {
       display:grid; grid-template-columns:18mm minmax(0,1fr); gap:1mm; align-items:baseline;
       padding:.3mm 0; border:0; border-bottom:.2mm solid #777; white-space:nowrap;
