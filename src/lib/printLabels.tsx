@@ -185,9 +185,11 @@ export function buildLabelsHtml(
       ? `<div class="print-small-sheet">${labelMarkup.join('')}</div>`
       : `<div class="print-single-sheet">${labelMarkup.join('')}</div>`)
     : rows.join('');
-  const printPageHeight = isCompactSquare
-    ? (paper.columns === 2 ? compactSheetHeight : height)
-    : printLabelHeight;
+  const printPageHeight = width === 100 && height === 100
+    ? 65
+    : isCompactSquare
+      ? (paper.columns === 2 ? compactSheetHeight : height)
+      : printLabelHeight;
   const printPageWidth = isCompactSquare && paper.columns === 1 ? width : pageWidth;
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Labels</title><style>

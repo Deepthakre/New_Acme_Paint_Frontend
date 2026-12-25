@@ -657,7 +657,7 @@ function LabelPrintPreview({ labels, paper, template, onTemplateChange, compactO
   onCompactOptionsChange: (options: CompactLabelOptions) => void;
 }) {
   const pageWidth = paper.columns === 2 ? paper.rollWidth : paper.width;
-  const rowHeight = paper.height;
+  const rowHeight = paper.width === 100 && paper.height === 100 ? 65 : paper.height;
   const previewWidthPx = pageWidth * 3.78;
   const previewLabels = paper.width === 50 && paper.height === 50 ? labels.slice(0, 12) : labels.slice(0, paper.columns);
   const previewRows = Math.ceil(previewLabels.length / paper.columns);
