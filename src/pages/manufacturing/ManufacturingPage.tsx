@@ -8,7 +8,7 @@ import Button, { LinkButton } from '../../components/ui/Button';
 import QrScanner from '../../components/ui/QrScanner';
 import * as api from '../../lib/apiClient';
 import { verifyUrl, extractScannedId } from '../../lib/qr';
-import { buildLabelsHtml, fitLabelText, printThermalLabels, type LabelPaper, type PrintableLabel } from '../../lib/printLabels';
+import { buildLabelsHtml, COMPACT_LABEL_GAP_MM, fitLabelText, LABEL_TEMPLATES, printThermalLabels, type CompactLabelOptions, type LabelPaper, type LabelTemplate, type PrintableLabel } from '../../lib/printLabels';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import {
   COMPANY_INFO,
@@ -452,31 +452,22 @@ function BatchPanel({ catalog, accessories }: { catalog: ProductCatalogItem[]; a
   );
 }
 
-// Label-paper controls follow the preset and numeric-input workflow used by
-// the shipping-label app, while keeping the supported presets visible.
+// Label-paper controls use the supported physical label presets.
 function useLabelPaper() {
   const defaultPreset = THERMAL_LABEL_PRESETS.find((p) => p.key === DEFAULT_THERMAL_LABEL_KEY) || THERMAL_LABEL_PRESETS[0];
-  const [widthInput, setWidthInput] = useState(String(defaultPreset.width));
-  const [heightInput, setHeightInput] = useState(String(defaultPreset.height));
+  const [selectedPreset, setSelectedPreset] = useState(defaultPreset);
   const [columns, setColumns] = useState<1 | 2>(1);
   const [rollWidth, setRollWidth] = useState('102');
   const [rotateDesign, setRotateDesign] = useState(false);
-  const parsedWidth = Number(widthInput);
-  const parsedHeight = Number(heightInput);
-  const isWidthValid = Number.isFinite(parsedWidth) && parsedWidth >= 30 && parsedWidth <= 108;
-  const isHeightValid = Number.isFinite(parsedHeight) && parsedHeight >= 30 && parsedHeight <= 300;
-  const isDimensionsValid = isWidthValid && isHeightValid;
-  const width = isWidthValid ? parsedWidth : defaultPreset.width;
-  const height = isHeightValid ? parsedHeight : defaultPreset.height;
-  const selectedPreset = THERMAL_LABEL_PRESETS.find((p) => p.width === width && p.height === height);
-  const minimumRollWidth = width * 2 + 2;
+  const { width, height } = selectedPreset;
+  const minimumRollWidth = width * 2 + COMPACT_LABEL_GAP_MM;
   const measuredRollWidth = Number(rollWidth);
-  const isRollWidthValid = isDimensionsValid && (columns === 1 || (
+  const isRollWidthValid = columns === 1 || (
     Number.isFinite(measuredRollWidth) &&
     measuredRollWidth >= minimumRollWidth &&
     measuredRollWidth <= 108
-  ));
-  const canRotateDesign = width === 100 && (height === 70 || height === 100);
+  );
+  const canRotateDesign = width === 100 && (height === 70 || height === 100 || height === 150);
   const paper: LabelPaper = {
     width,
     height,
@@ -503,39 +494,16 @@ function useLabelPaper() {
               }`}
               aria-pressed={selectedPreset?.key === preset.key}
               onClick={() => {
-                setWidthInput(String(preset.width));
-                setHeightInput(String(preset.height));
+                setSelectedPreset(preset);
+                setRotateDesign(preset.width === 100 && preset.height === 150);
                 if (preset.key === '50x50') setColumns(2);
-                if (preset.width * 2 + 2 > 108) setColumns(1);
-                if (!(preset.width === 100 && (preset.height === 70 || preset.height === 100))) setRotateDesign(false);
+                if (preset.width * 2 + COMPACT_LABEL_GAP_MM > 108) setColumns(1);
               }}
             >
               {preset.label}
             </button>
           ))}
         </div>
-        <Field label="Custom width (mm)" error={isWidthValid || widthInput === '' ? undefined : 'Enter a width from 30 to 108 mm.'}>
-          <NumberInput
-            value={widthInput}
-            min={30}
-            max={108}
-            onChange={(e) => {
-              setWidthInput(e.target.value);
-              setRotateDesign(false);
-            }}
-          />
-        </Field>
-        <Field label="Custom height (mm)" error={isHeightValid || heightInput === '' ? undefined : 'Enter a height from 30 to 300 mm.'}>
-          <NumberInput
-            value={heightInput}
-            min={30}
-            max={300}
-            onChange={(e) => {
-              setHeightInput(e.target.value);
-              setRotateDesign(false);
-            }}
-          />
-        </Field>
       </div>
       <div className="flex flex-col gap-2">
         <span className="text-xs text-ink-soft">Labels across roll</span>
@@ -559,7 +527,7 @@ function useLabelPaper() {
           </button>
         </div>
         {minimumRollWidth > 108 && (
-          <small className="text-xs leading-relaxed text-ink-soft">Two {width} mm labels plus the 2 mm gap exceed the printer's 108 mm maximum print width.</small>
+          <small className="text-xs leading-relaxed text-ink-soft">Two {width} mm labels exceed the printer's 108 mm maximum print width.</small>
         )}
         {columns === 2 && (
           <>
@@ -576,7 +544,7 @@ function useLabelPaper() {
                 placeholder="Measure your roll"
               />
             </Field>
-            <small className="text-xs leading-relaxed text-ink-soft">Two labels need at least {minimumRollWidth} mm including the 2 mm gap.</small>
+            <small className="text-xs leading-relaxed text-ink-soft">Two labels need at least {minimumRollWidth} mm.</small>
           </>
         )}
       </div>
@@ -679,7 +647,14 @@ function batchPrintableLabel(
   };
 }
 
-function LabelPrintPreview({ labels, paper }: { labels: PrintableLabel[]; paper: LabelPaper }) {
+function LabelPrintPreview({ labels, paper, template, onTemplateChange, compactOptions, onCompactOptionsChange }: {
+  labels: PrintableLabel[];
+  paper: LabelPaper;
+  template: LabelTemplate;
+  onTemplateChange: (template: LabelTemplate) => void;
+  compactOptions: CompactLabelOptions;
+  onCompactOptionsChange: (options: CompactLabelOptions) => void;
+}) {
   const pageWidth = paper.columns === 2 ? paper.rollWidth : paper.width;
   const rowHeight = paper.height;
   const previewWidthPx = pageWidth * 3.78;
@@ -688,8 +663,8 @@ function LabelPrintPreview({ labels, paper }: { labels: PrintableLabel[]; paper:
   const previewHeightPx = rowHeight * previewRows * 3.78;
   const scale = Math.min(1, 560 / previewWidthPx, 320 / previewHeightPx);
   const html = useMemo(
-    () => buildLabelsHtml(previewLabels, paper),
-    [previewLabels, paper]
+    () => buildLabelsHtml(previewLabels, paper, template, compactOptions),
+    [previewLabels, paper, template, compactOptions]
   );
 
   return (
@@ -701,6 +676,62 @@ function LabelPrintPreview({ labels, paper }: { labels: PrintableLabel[]; paper:
           {paper.width === 50 && labels.length > previewLabels.length ? ` · first ${previewLabels.length} labels` : ''}
         </span>
       </div>
+      {paper.width === 50 && paper.height === 50 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="50 by 50 mm label templates">
+          <span className="text-xs text-ink-soft">Test layout:</span>
+          {LABEL_TEMPLATES.map((option) => (
+            <button
+              type="button"
+              key={option.id}
+              className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold ${template === option.id ? 'border-teal bg-teal-soft text-teal' : 'border-line bg-white text-ink-soft'}`}
+              aria-pressed={template === option.id}
+              onClick={() => onTemplateChange(option.id)}
+            >
+              {option.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {paper.width === 50 && paper.height === 50 && (
+        <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
+            <span className="flex justify-between">
+              <span>Content spacing</span>
+              <span>{compactOptions.spacingMm.toFixed(1)} mm</span>
+            </span>
+            <input
+              aria-label="Content spacing in millimeters"
+              type="range"
+              min="0"
+              max="1.5"
+              step="0.1"
+              value={compactOptions.spacingMm}
+              onChange={(event) => onCompactOptionsChange({
+                ...compactOptions,
+                spacingMm: Number(event.target.value),
+              })}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
+            <span className="flex justify-between">
+              <span>Text size</span>
+              <span>{Math.round(compactOptions.fontScale * 100)}%</span>
+            </span>
+            <input
+              aria-label="Text size percentage"
+              type="range"
+              min="90"
+              max="120"
+              step="5"
+              value={Math.round(compactOptions.fontScale * 100)}
+              onChange={(event) => onCompactOptionsChange({
+                ...compactOptions,
+                fontScale: Number(event.target.value) / 100,
+              })}
+            />
+          </label>
+        </div>
+      )}
       <div
         className="max-h-[320px] overflow-auto bg-gray-50"
       >
@@ -739,6 +770,8 @@ function LabelSheet({ data, catalog, onClose }: { data: BatchLabels[]; catalog: 
     return allItems;
   }, []);
   const [individualFor, setIndividualFor] = useState<string | null>(null);
+  const [labelTemplate, setLabelTemplate] = useState<LabelTemplate>('bold-grid');
+  const [compactOptions, setCompactOptions] = useState<CompactLabelOptions>({ spacingMm: 0.3, fontScale: 1.1 });
   const { paper: labelSize, controls: paperControls, isRollWidthValid } = useLabelPaper();
   const printableLabels = useMemo(
     () => data.flatMap((batchLabels) => {
@@ -762,7 +795,7 @@ function LabelSheet({ data, catalog, onClose }: { data: BatchLabels[]; catalog: 
               disabled={!isRollWidthValid}
               onClick={() => {
                 if (!confirmLabelPrint(labelSize, items.length)) return;
-                printThermalLabels(printableLabels, labelSize);
+                printThermalLabels(printableLabels, labelSize, labelTemplate, compactOptions);
               }}
             >
               Print
@@ -773,7 +806,7 @@ function LabelSheet({ data, catalog, onClose }: { data: BatchLabels[]; catalog: 
               onClick={() => {
                 if (!printableLabels.length) return;
                 if (!confirmLabelPrint(labelSize, 1)) return;
-                printThermalLabels(printableLabels.slice(0, 1), labelSize);
+                printThermalLabels(printableLabels.slice(0, 1), labelSize, labelTemplate, compactOptions);
               }}
             >
               Test print (1 label)
@@ -784,11 +817,18 @@ function LabelSheet({ data, catalog, onClose }: { data: BatchLabels[]; catalog: 
         <div className="mb-3 no-print">
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(220px,0.75fr)_minmax(0,1.25fr)]">
             <div className="flex flex-col gap-3">{paperControls}</div>
-            <LabelPrintPreview labels={printableLabels} paper={labelSize} />
+            <LabelPrintPreview
+              labels={printableLabels}
+              paper={labelSize}
+              template={labelTemplate}
+              onTemplateChange={setLabelTemplate}
+              compactOptions={compactOptions}
+              onCompactOptionsChange={setCompactOptions}
+            />
           </div>
           <p className="text-xs text-ink-soft mt-2">
             The preview shows the selected label size, roll row, and rotation. Confirm the size in the print prompt and test one label before printing a batch.
-            Two-across printing is available only when both 50 mm labels and the gap fit the TSC's 108 mm print width. The printer driver still needs matching stock configured.
+            Two-across printing is available only when both 50 mm labels fit the TSC's 108 mm print width. The printer driver still needs matching stock configured.
           </p>
         </div>
         {data.length === 1 && data[0].mode === 'multi' && (
@@ -813,6 +853,8 @@ function LabelSheet({ data, catalog, onClose }: { data: BatchLabels[]; catalog: 
           batch={data[0].batch}
           paper={labelSize}
           paperControls={paperControls}
+          initialTemplate={labelTemplate}
+          initialCompactOptions={compactOptions}
           onClose={() => setIndividualFor(null)}
         />
       )}
@@ -826,14 +868,18 @@ interface IndividualQrModalProps {
   batch: Batch;
   paper: LabelPaper;
   paperControls: ReactNode;
+  initialTemplate: LabelTemplate;
+  initialCompactOptions: CompactLabelOptions;
   onClose: () => void;
 }
 
 // Drill-down from a carton QR to the individual unit QRs inside it — the
 // carton label is for bulk handling, but each bucket still needs its own
 // scannable, printable identity for retail/verify use.
-function IndividualQrModal({ cartonId, catalogItem, batch, paper: labelSize, paperControls, onClose }: IndividualQrModalProps) {
+function IndividualQrModal({ cartonId, catalogItem, batch, paper: labelSize, paperControls, initialTemplate, initialCompactOptions, onClose }: IndividualQrModalProps) {
   const [units, setUnits] = useState<Product[] | null>(null);
+  const [labelTemplate, setLabelTemplate] = useState<LabelTemplate>(initialTemplate);
+  const [compactOptions, setCompactOptions] = useState<CompactLabelOptions>(initialCompactOptions);
   const printableLabels = useMemo<PrintableLabel[]>(
     () => units?.map((u) => ({
       qrValue: verifyUrl(u.qrString),
@@ -843,7 +889,7 @@ function IndividualQrModal({ cartonId, catalogItem, batch, paper: labelSize, pap
     [units, catalogItem, batch]
   );
   const isRollWidthValid = labelSize.columns === 1 || (
-    labelSize.rollWidth >= labelSize.width * 2 + 2 &&
+    labelSize.rollWidth >= labelSize.width * 2 + COMPACT_LABEL_GAP_MM &&
     labelSize.rollWidth <= 108
   );
 
@@ -862,7 +908,7 @@ function IndividualQrModal({ cartonId, catalogItem, batch, paper: labelSize, pap
               disabled={!units || !isRollWidthValid}
               onClick={() =>
                 units && confirmLabelPrint(labelSize, units.length) &&
-                printThermalLabels(printableLabels, labelSize)
+                printThermalLabels(printableLabels, labelSize, labelTemplate, compactOptions)
               }
             >
               Print
@@ -872,7 +918,16 @@ function IndividualQrModal({ cartonId, catalogItem, batch, paper: labelSize, pap
         </div>
         <div className="mb-3 no-print">
           {paperControls}
-          {units && <LabelPrintPreview labels={printableLabels} paper={labelSize} />}
+          {units && (
+            <LabelPrintPreview
+              labels={printableLabels}
+              paper={labelSize}
+              template={labelTemplate}
+              onTemplateChange={setLabelTemplate}
+              compactOptions={compactOptions}
+              onCompactOptionsChange={setCompactOptions}
+            />
+          )}
         </div>
         {!units ? (
           <p className="text-sm text-ink-soft">Loading…</p>
@@ -974,7 +1029,7 @@ function ActivatePanel() {
         <br />
         {mode === 'manual' ? (
           <>
-            <p className="text-xs text-ink-soft mb-3">
+            <p className="text-xs text-ink-soft mb-2">
               Type the code, or connect a handheld barcode scanner (USB/Bluetooth, like a retail checkout scanner) — it
               types the scanned code into this box and presses Enter automatically. The box stays focused after every
               scan so you can keep scanning one after another.

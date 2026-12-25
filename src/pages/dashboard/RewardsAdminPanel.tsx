@@ -358,7 +358,7 @@ function ActivateStickersTab({ onChange }: { onChange: () => void }) {
         </>
       ) : (
         <div>
-          <p className="text-xs text-ink-soft mb-3">Point the camera at one printed reward sticker. It activates when recognized; keep scanning the next stickers.</p>
+          <p className="text-xs text-ink-soft mb-2">Point the camera at one printed reward sticker. It activates when recognized; keep scanning the next stickers.</p>
           <QrScanner active={mode === 'camera'} onScan={handleCameraScan} />
         </div>
       )}
