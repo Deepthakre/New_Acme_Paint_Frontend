@@ -123,13 +123,13 @@ export function buildLabelsHtml(
   const pageWidth = paper.columns === 2 ? paper.rollWidth : width;
   const isCompactSquare = width === 50 && height === 50;
   const isLargeProduct = width === 100 && (height === 70 || height === 100);
-  const isShortHeight = width === 100 && height === 70;
+  const printLabelHeight = width === 100 && height === 100 ? 70 : height;
+  const isShortHeight = width === 100 && printLabelHeight === 70;
   const isLargePortrait = width === 100 && height === 150;
   const isProductLabel = width === 100 && (height === 70 || height === 100);
   const isStructuredProductLabel = isProductLabel || isLargePortrait;
   const isLandscape = width > height;
-  const rotateDesign = paper.rotate && isProductLabel;
-  const printLabelHeight = height;
+  const rotateDesign = paper.rotate && isProductLabel && height !== 100;
   const rotatedBoxWidth = height;
   const rotatedBoxHeight = width;
   const padding = isCompactSquare ? 1 : isStructuredProductLabel ? 1.5 : 2;

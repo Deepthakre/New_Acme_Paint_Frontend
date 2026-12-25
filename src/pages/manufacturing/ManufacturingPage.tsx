@@ -467,7 +467,7 @@ function useLabelPaper() {
     measuredRollWidth >= minimumRollWidth &&
     measuredRollWidth <= 108
   );
-  const canRotateDesign = width === 100 && (height === 70 || height === 100);
+  const canRotateDesign = width === 100 && height === 70;
   const paper: LabelPaper = {
     width,
     height,
@@ -580,8 +580,11 @@ function confirmLabelPrint(paper: LabelPaper, labelCount: number): boolean {
   const layout = paper.columns === 2
     ? `2 across on a ${paper.rollWidth} mm roll`
     : `1 across${paper.rotate ? ', rotated 90°' : ''}`;
+  const printSize = paper.width === 100 && paper.height === 100
+    ? ' (fitted to 100 × 70 mm stock)'
+    : '';
   return window.confirm(
-    `You selected ${paper.width} × ${paper.height} mm (${layout}). Print ${labelCount} ${labelCount === 1 ? 'label' : 'labels'}?`
+    `You selected ${paper.width} × ${paper.height} mm${printSize} (${layout}). Print ${labelCount} ${labelCount === 1 ? 'label' : 'labels'}?`
   );
 }
 
@@ -656,7 +659,7 @@ function LabelPrintPreview({ labels, paper, template, onTemplateChange, compactO
   onCompactOptionsChange: (options: CompactLabelOptions) => void;
 }) {
   const pageWidth = paper.columns === 2 ? paper.rollWidth : paper.width;
-  const rowHeight = paper.height;
+  const rowHeight = paper.width === 100 && paper.height === 100 ? 70 : paper.height;
   const previewWidthPx = pageWidth * 3.78;
   const previewLabels = paper.width === 50 && paper.height === 50 ? labels.slice(0, 12) : labels.slice(0, paper.columns);
   const previewRows = Math.ceil(previewLabels.length / paper.columns);
