@@ -188,7 +188,10 @@ export function buildLabelsHtml(
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Labels</title><style>
     :root { --compact-label-spacing:${spacingMm}mm; --compact-label-font-scale:${fontScale}; }
-    @page { size: ${printPageWidth}mm ${printPageHeight}mm; margin: 0; }
+    @page {
+      size: ${printPageWidth}mm ${width === 100 && height === 100 ? 70 : printPageHeight}mm;
+      margin: 0;
+    }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
