@@ -469,13 +469,14 @@ function useLabelPaper() {
     measuredRollWidth >= minimumRollWidth &&
     measuredRollWidth <= 108
   );
-  const canRotateDesign = width === 100 && (height === 70 || height === 100 || height === 150);
+  const isForcedRotatedPortrait = width === 100 && height === 150;
+  const canRotateDesign = width === 100 && (height === 70 || height === 100);
   const paper: LabelPaper = {
     width,
     height,
     columns,
     rollWidth: columns === 2 ? measuredRollWidth : width,
-    rotate: rotateDesign && canRotateDesign,
+    rotate: isForcedRotatedPortrait || (rotateDesign && canRotateDesign),
   };
   const controls = (
     <div className="flex flex-col gap-4">
@@ -497,9 +498,7 @@ function useLabelPaper() {
               aria-pressed={selectedPreset?.key === preset.key}
               onClick={() => {
                 setSelectedPreset(preset);
-                setRotateDesign(
-                  preset.width === 100 && (preset.height === 70 || preset.height === 150)
-                );
+                setRotateDesign(false);
                 if (preset.key === '50x50') setColumns(2);
                 if (preset.width * 2 + COMPACT_LABEL_GAP_MM > 108) setColumns(1);
               }}
@@ -667,7 +666,7 @@ function LabelPrintPreview({ labels, paper, template, onTemplateChange, compactO
   const previewHeightPx = rowHeight * previewRows * 3.78;
   const scale = Math.min(1, 560 / previewWidthPx, 320 / previewHeightPx);
   const html = useMemo(
-    () => buildLabelsHtml(previewLabels, paper, template, compactOptions),
+    () => buildLabelsHtml(previewLabels, paper, template, compactOptions, true),
     [previewLabels, paper, template, compactOptions]
   );
 
@@ -831,9 +830,8 @@ function LabelSheet({ data, catalog, onClose }: { data: BatchLabels[]; catalog: 
             />
           </div>
           <p className="text-xs text-ink-soft mt-2">
-            The preview shows the selected label size, roll row, and rotation. Confirm the size in the print prompt and test one label before printing a batch.
-            For a TSC TTP-244 Pro, select matching media and Landscape in the driver, use 100% / Actual size with margins off, and disable Fit to page.
-            Two-across printing is available only when both 50 mm labels fit the TSC's 108 mm print width.
+            The preview shows the label upright for readability; printing keeps the selected stock orientation. Confirm the size in the print prompt and test one label before printing a batch.
+            Two-across printing is available only when both 50 mm labels fit the TSC's 108 mm print width. The printer driver still needs matching stock configured.
           </p>
         </div>
         {data.length === 1 && data[0].mode === 'multi' && (

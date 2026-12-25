@@ -61,7 +61,7 @@ function startFontFor(width: number, height: number): number {
   return 8;
 }
 
-function renderProductLabel(label: PrintableLabel, qrMarkup: string, compact: boolean, largePortrait = false, largeProduct = false): string {
+function renderProductLabel(label: PrintableLabel, qrMarkup: string, compact: boolean, largePortrait = false, largeProduct = false, showCompanyHeader = false, separatePrice = false): string {
   const entries = label.rows.flatMap(([key, value, pairedKey, pairedValue]) => [
     { key, value },
     ...(pairedKey && pairedValue !== undefined ? [{ key: pairedKey, value: pairedValue }] : []),
@@ -75,8 +75,8 @@ function renderProductLabel(label: PrintableLabel, qrMarkup: string, compact: bo
     : [];
   const mainDetails = largePortrait
     ? []
-    : details;
-  const price = largePortrait ? details.find((entry) => entry.key === 'MRP') : undefined;
+    : separatePrice ? details.filter((entry) => entry.key !== 'MRP') : details;
+  const price = largePortrait || separatePrice ? details.find((entry) => entry.key === 'MRP') : undefined;
   const address = entries.find((entry) => entry.key === 'Address');
   const contactEntries = entries.filter((entry) => ['Email', 'Website', 'Helpline'].includes(entry.key));
   const identifierMarkup = identifiers.map(({ key, value }) =>
@@ -92,7 +92,7 @@ function renderProductLabel(label: PrintableLabel, qrMarkup: string, compact: bo
     `<span class="product-contact"><strong>${esc(key)}:</strong> ${esc(value)}</span>`
   ).join('');
   const note = label.footer ? `<div class="product-note">${esc(label.footer)}</div>` : '';
-  const showHeader = !compact && !largeProduct;
+  const showHeader = !compact && (!largeProduct || showCompanyHeader);
 
   return `<div class="product-label">
     ${showHeader ? `<header class="product-header">${esc(company?.value || 'Product Information')}</header><div class="double-rule"></div>` : ''}
@@ -102,7 +102,7 @@ function renderProductLabel(label: PrintableLabel, qrMarkup: string, compact: bo
       <div class="product-qr">${qrMarkup}</div>
       ${largePortrait ? '' : `<div class="product-details">${detailMarkup}</div>`}
     </div>
-    ${largePortrait ? priceMarkup : ''}
+    ${largePortrait || separatePrice ? priceMarkup : ''}
     ${compact ? '<div class="compact-footer-divider"></div>' : '<div class="double-rule footer-divider"></div>'}
     <footer class="product-footer">
       ${company ? `<span class="product-contact"><strong>Manufactured By:</strong> ${esc(company.value)}</span>` : ''}
@@ -117,14 +117,15 @@ export function buildLabelsHtml(
   labels: PrintableLabel[],
   paper: LabelPaper,
   template: LabelTemplate = 'bold-grid',
-  compactOptions: CompactLabelOptions = DEFAULT_COMPACT_LABEL_OPTIONS
+  compactOptions: CompactLabelOptions = DEFAULT_COMPACT_LABEL_OPTIONS,
+  previewUnrotated = false
 ): string {
   const { width, height } = paper;
   const pageWidth = paper.columns === 2 ? paper.rollWidth : width;
   const isCompactSquare = width === 50 && height === 50;
   const isLargePortrait = width === 100 && height === 150;
   const isProductLabel = width === 100 && (height === 70 || height === 100);
-  const rotateDesign = paper.rotate && (isProductLabel || isLargePortrait);
+  const rotateDesign = isLargePortrait ? !previewUnrotated : paper.rotate && isProductLabel;
   const isLargeProduct = (width === 100 && (height === 70 || height === 100)) ||
     (isLargePortrait && rotateDesign);
   const isShortHeight = width === 100 && height === 70;
@@ -149,7 +150,7 @@ export function buildLabelsHtml(
       );
       if (isStructuredProductLabel || isCompactSquare) {
         const portraitLayout = isLargePortrait && !rotateDesign;
-        const productLabel = renderProductLabel(l, `<div class="qr">${svg}</div>`, isCompactSquare, portraitLayout, isLargeProduct);
+        const productLabel = renderProductLabel(l, `<div class="qr">${svg}</div>`, isCompactSquare, portraitLayout, isLargeProduct, isLargePortrait && rotateDesign, isLargePortrait && rotateDesign);
         const contents = rotateDesign
           ? `<div class="rotated-content product-rotated-content">${productLabel}</div>`
           : productLabel;
@@ -340,22 +341,55 @@ export function buildLabelsHtml(
     .rotated-professional .product-label {
       gap:1.5mm; padding:3mm; border:.45mm solid #111; border-radius:1.5mm;
     }
+    .rotated-professional .product-header {
+      padding:0 0 .5mm; font-size:16px; line-height:1.1; letter-spacing:.5px;
+    }
     .rotated-professional .product-name-box {
-      display:block; min-height:0; padding:0 0 1mm; border:0; border-bottom:.3mm solid #222;
+      display:flex; min-height:8mm; justify-content:center; padding:1mm;
+      border:.3mm solid #222; text-align:center; font-size:18px; overflow-wrap:anywhere;
     }
     .rotated-professional .product-name-box .v {
-      display:block; text-align:left; font-size:22px; line-height:1.05; font-weight:900;
+      display:block; text-align:center; font-size:18px; line-height:1.05; font-weight:900;
     }
     .rotated-professional .product-main {
       flex:1 1 auto; min-height:0; align-items:center; justify-content:center;
       max-height:none; gap:3mm; padding:1mm 0;
     }
-    .rotated-professional .product-qr { flex-basis:44mm; width:44mm; height:44mm; }
-    .rotated-professional .product-details {
-      align-self:stretch; justify-content:space-between; gap:0; font-size:14px; line-height:1.15;
+    .rotated-professional .product-qr {
+      flex:0 0 44mm; width:44mm; height:44mm; align-self:center;
+      display:flex; align-items:center; justify-content:center;
     }
+    .rotated-professional .product-qr .qr,
+    .rotated-professional .product-qr .qr svg {
+      display:block; width:100%; height:100%; margin:0;
+    }
+    .rotated-professional .product-details {
+      align-self:stretch; display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+      align-content:center; justify-content:stretch; gap:0; font-size:14px; line-height:1.15;
+    }
+    .rotated-professional .product-detail {
+      display:grid; grid-template-columns:18mm minmax(0,1fr); align-items:baseline;
+      gap:1mm; padding:1.2mm 1.5mm 1.2mm 0; border-bottom:.25mm solid #777;
+      white-space:nowrap; overflow:hidden;
+    }
+    .rotated-professional .product-detail:nth-child(even) {
+      padding-right:0; padding-left:1.5mm; border-left:.25mm solid #777;
+    }
+    .rotated-professional .product-detail .k,
+    .rotated-professional .product-detail .v {
+      min-width:0; overflow:hidden; text-overflow:clip; white-space:nowrap;
+    }
+    .rotated-professional .product-price {
+      flex:0 0 auto; display:flex; align-items:center; justify-content:space-between;
+      padding:1.5mm 3mm; border:.35mm solid #111; border-radius:1mm;
+      font-size:16px; line-height:1.1; font-weight:900;
+    }
+    .rotated-professional .product-price .k {
+      font-size:14px; font-weight:900; letter-spacing:.3px; text-transform:uppercase;
+    }
+    .rotated-professional .product-price .v { font-size:22px; font-weight:900; }
     .rotated-professional .product-footer {
-      padding:1.5mm 0 0; border:0; border-top:.3mm solid #222; font-size:12px; line-height:1.25;
+      padding:1.5mm 0 0; border:0; font-size:12px; line-height:1.25;
     }
     .short-height .product-details { gap:.15mm; }
     .short-height .product-footer { display:flex; flex-direction:column; gap:.6mm; }
