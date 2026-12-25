@@ -57,7 +57,7 @@ function esc(s: string): string {
 function startFontFor(width: number, height: number): number {
   if (width <= 50) return 6.67;
   if (width === 100 && height === 150) return 14;
-  if (width === 100 && (height === 70 || height === 100)) return 11.5;
+  if (width === 100 && (height === 70 || height === 75 || height === 100)) return 11.5;
   return 8;
 }
 
@@ -125,14 +125,14 @@ export function buildLabelsHtml(
   const isCompactSquare = width === 50 && height === 50;
   const isLargePortrait = width === 100 && height === 150;
   const isSmallPortrait = width === 70 && height === 100;
-  const isProductLabel = width === 100 && (height === 70 || height === 100);
+  const isProductLabel = width === 100 && (height === 70 || height === 75 || height === 100);
   const rotateDesign = isLargePortrait
     ? !previewUnrotated
     : paper.rotate && (isProductLabel || isSmallPortrait);
-  const isLargeProduct = (width === 100 && (height === 70 || height === 100)) ||
+  const isLargeProduct = (width === 100 && (height === 70 || height === 75 || height === 100)) ||
     (isLargePortrait && rotateDesign) ||
     (isSmallPortrait && rotateDesign);
-  const isShortHeight = (width === 100 && height === 70) ||
+  const isShortHeight = (width === 100 && (height === 70 || height === 75)) ||
     (isSmallPortrait && rotateDesign);
   const printLabelHeight = height;
   const isStructuredProductLabel = isProductLabel || isLargePortrait || isSmallPortrait;

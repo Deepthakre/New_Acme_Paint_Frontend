@@ -103,12 +103,13 @@ export interface ThermalLabelPreset {
 
 export const THERMAL_LABEL_PRESETS: ThermalLabelPreset[] = [
   { key: '50x50', label: '50 × 50 mm (compact QR label)', width: 50, height: 50 },
+  { key: '100x75', label: '100 × 75 mm (landscape product label)', width: 100, height: 75 },
   { key: '100x70', label: '100 × 70 mm (landscape product label)', width: 100, height: 70 },
   { key: '70x100', label: '70 × 100 mm', width: 70, height: 100 },
   { key: '100x100', label: '100 × 100 mm', width: 100, height: 100 },
   { key: '100x150', label: '100 × 150 mm', width: 100, height: 150 },
 ];
-export const DEFAULT_THERMAL_LABEL_KEY = '100x70';
+export const DEFAULT_THERMAL_LABEL_KEY = '100x75';
 
 export const SIZE_OPTIONS = ['20L', '10L', '4L', '1L'];
 export const UNIT_OPTIONS = ['L', 'KG', 'Pcs'];
