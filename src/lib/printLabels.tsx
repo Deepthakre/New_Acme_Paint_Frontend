@@ -30,7 +30,7 @@ export const LABEL_TEMPLATES = [
 ] as const;
 
 export type LabelTemplate = (typeof LABEL_TEMPLATES)[number]['id'];
-export const COMPACT_LABEL_GAP_MM = 2;
+export const COMPACT_LABEL_GAP_MM = 0;
 
 export interface CompactLabelOptions {
   spacingMm: number;
@@ -103,7 +103,7 @@ function renderProductLabel(label: PrintableLabel, qrMarkup: string, compact: bo
       ${largePortrait ? '' : `<div class="product-details">${detailMarkup}</div>`}
     </div>
     ${largePortrait ? priceMarkup : ''}
-    ${!compact ? '<div class="double-rule footer-divider"></div>' : ''}
+    ${compact ? '<div class="compact-footer-divider"></div>' : '<div class="double-rule footer-divider"></div>'}
     <footer class="product-footer">
       ${company ? `<span class="product-contact"><strong>Manufactured By:</strong> ${esc(company.value)}</span>` : ''}
       ${!compact && address ? `<div class="product-address"><strong>Address:</strong> ${esc(address.value)}</div>` : ''}
@@ -271,12 +271,12 @@ export function buildLabelsHtml(
     .product-contact { overflow-wrap:anywhere; }
     .product-note { margin-top:0; font-weight:900; }
     .product-label .k, .product-label .v, .product-contact, .product-address { font-weight:800; }
-    .compact-product .product-label { gap:var(--compact-label-spacing); padding:.8mm; }
+    .compact-product .product-label { gap:var(--compact-label-spacing); padding:2mm; }
     .compact-product { border:0; }
     .compact-product .product-name-box {
       display:flex; flex-direction:column; align-items:flex-start;
       width:100%; min-height:0; padding:0; border:0; gap:var(--compact-label-spacing);
-      line-height:1.08; font-weight:900;
+      line-height:1.08; font-weight:900; overflow:visible;
     }
     .compact-product .product-name-box .k {
       font-size:calc(5.5pt * var(--compact-label-font-scale)); line-height:1; white-space:nowrap;
@@ -287,20 +287,21 @@ export function buildLabelsHtml(
       font-size:calc(8.25pt * var(--compact-label-font-scale)); line-height:1.05; font-weight:900;
     }
     .compact-product .product-main {
-      min-height:0; flex:1 1 auto; display:flex; align-items:center; gap:2mm; overflow:hidden;
+      min-height:0; flex:1 1 auto; display:flex; align-items:center; gap:1mm; overflow:hidden;
     }
+    .compact-footer-divider { flex:0 0 .2mm; height:.2mm; width:100%; border-top:.2mm solid #111; }
     .compact-product .product-qr { flex-basis:16mm; width:16mm; height:16mm; }
     .compact-product .product-qr svg { shape-rendering:crispEdges; }
     .compact-product .product-qr .qr, .compact-product .product-qr .qr svg { width:100%; height:100%; }
     .compact-product .product-details {
-      align-self:stretch; justify-content:space-between;
-      gap:var(--compact-label-spacing); font-size:calc(7pt * var(--compact-label-font-scale)); line-height:1.08; font-weight:800;
+      align-self:stretch; justify-content:flex-start;
+      gap:0; font-size:calc(7pt * var(--compact-label-font-scale)); line-height:1.08; font-weight:800;
     }
-    .compact-product .product-footer { font-size:calc(5.7pt * var(--compact-label-font-scale)); line-height:1.08; font-weight:700; }
+    .compact-product .product-footer { font-size:calc(5.7pt * var(--compact-label-font-scale)); line-height:1.15; font-weight:800; }
     .compact-product .product-detail { font-weight:800; }
     .compact-product .product-detail .k { font-weight:900; }
     .compact-product .product-detail .v { font-weight:800; }
-    .compact-product .product-address, .compact-product .product-contact { font-weight:700; }
+    .compact-product .product-address, .compact-product .product-contact { font-weight:800; }
     .compact-product .product-note { font-weight:900; }
     .compact-product.template-split-info .product-main { flex-direction:row-reverse; }
     .compact-product.template-split-info .product-qr { flex-basis:15mm; width:15mm; height:15mm; }
@@ -308,7 +309,9 @@ export function buildLabelsHtml(
     .compact-product.template-large-type .product-details { font-size:calc(7.5pt * var(--compact-label-font-scale)); line-height:1.08; }
     .compact-product.template-large-type .product-footer { font-size:calc(5.9pt * var(--compact-label-font-scale)); }
     .compact-product .product-address { margin-top:0; }
-    .compact-product .product-contacts { column-gap:var(--compact-label-spacing); row-gap:var(--compact-label-spacing); }
+    .compact-product .product-contacts {
+      column-gap:var(--compact-label-spacing); row-gap:calc(var(--compact-label-spacing) + .2mm);
+    }
     .large-product .product-label { gap:.25mm; padding:1.5mm; }
     .large-product .product-header { font-size:18px; }
     .large-product .product-name-box { min-height:8mm; justify-content:center; font-size:18px; text-align:center; }
@@ -472,9 +475,11 @@ export function printThermalLabels(
   if (labels.length === 0) return;
   if (
     paper.columns === 2 &&
-    (paper.width * 2 + 2 > 108 || paper.rollWidth < paper.width * 2 + 2 || paper.rollWidth > 108)
+    (paper.width * 2 + COMPACT_LABEL_GAP_MM > 108 ||
+      paper.rollWidth < paper.width * 2 + COMPACT_LABEL_GAP_MM ||
+      paper.rollWidth > 108)
   ) {
-    window.alert(`Two-across printing needs a usable roll width from ${paper.width * 2 + 2} mm to 108 mm.`);
+    window.alert(`Two-across printing needs a usable roll width from ${paper.width * 2 + COMPACT_LABEL_GAP_MM} mm to 108 mm.`);
     return;
   }
   const html = buildLabelsHtml(labels, paper, template, compactOptions);

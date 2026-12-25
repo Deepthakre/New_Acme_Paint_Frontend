@@ -460,7 +460,7 @@ function useLabelPaper() {
   const [rollWidth, setRollWidth] = useState('102');
   const [rotateDesign, setRotateDesign] = useState(false);
   const { width, height } = selectedPreset;
-  const minimumRollWidth = width * 2 + 2;
+  const minimumRollWidth = width * 2 + COMPACT_LABEL_GAP_MM;
   const measuredRollWidth = Number(rollWidth);
   const isRollWidthValid = columns === 1 || (
     Number.isFinite(measuredRollWidth) &&
@@ -497,7 +497,7 @@ function useLabelPaper() {
                 setSelectedPreset(preset);
                 setRotateDesign(false);
                 if (preset.key === '50x50') setColumns(2);
-                if (preset.width * 2 + 2 > 108) setColumns(1);
+                if (preset.width * 2 + COMPACT_LABEL_GAP_MM > 108) setColumns(1);
               }}
             >
               {preset.label}
@@ -527,7 +527,7 @@ function useLabelPaper() {
           </button>
         </div>
         {minimumRollWidth > 108 && (
-          <small className="text-xs leading-relaxed text-ink-soft">Two {width} mm labels plus the 2 mm gap exceed the printer's 108 mm maximum print width.</small>
+          <small className="text-xs leading-relaxed text-ink-soft">Two {width} mm labels exceed the printer's 108 mm maximum print width.</small>
         )}
         {columns === 2 && (
           <>
@@ -544,7 +544,7 @@ function useLabelPaper() {
                 placeholder="Measure your roll"
               />
             </Field>
-            <small className="text-xs leading-relaxed text-ink-soft">Two labels need at least {minimumRollWidth} mm including the 2 mm gap.</small>
+            <small className="text-xs leading-relaxed text-ink-soft">Two labels need at least {minimumRollWidth} mm.</small>
           </>
         )}
       </div>
@@ -674,7 +674,6 @@ function LabelPrintPreview({ labels, paper, template, onTemplateChange, compactO
         <span className="text-xs text-ink-soft">
           {paper.columns} across · {pageWidth} × {rowHeight} mm per row
           {paper.width === 50 && labels.length > previewLabels.length ? ` · first ${previewLabels.length} labels` : ''}
-          {paper.width === 50 && paper.height === 50 && paper.columns === 2 ? ` · ${COMPACT_LABEL_GAP_MM} mm column gap` : ''}
         </span>
       </div>
       {paper.width === 50 && paper.height === 50 && (
@@ -829,7 +828,7 @@ function LabelSheet({ data, catalog, onClose }: { data: BatchLabels[]; catalog: 
           </div>
           <p className="text-xs text-ink-soft mt-2">
             The preview shows the selected label size, roll row, and rotation. Confirm the size in the print prompt and test one label before printing a batch.
-            Two-across printing is available only when both 50 mm labels and the gap fit the TSC's 108 mm print width. The printer driver still needs matching stock configured.
+            Two-across printing is available only when both 50 mm labels fit the TSC's 108 mm print width. The printer driver still needs matching stock configured.
           </p>
         </div>
         {data.length === 1 && data[0].mode === 'multi' && (
@@ -890,7 +889,7 @@ function IndividualQrModal({ cartonId, catalogItem, batch, paper: labelSize, pap
     [units, catalogItem, batch]
   );
   const isRollWidthValid = labelSize.columns === 1 || (
-    labelSize.rollWidth >= labelSize.width * 2 + 2 &&
+    labelSize.rollWidth >= labelSize.width * 2 + COMPACT_LABEL_GAP_MM &&
     labelSize.rollWidth <= 108
   );
 
