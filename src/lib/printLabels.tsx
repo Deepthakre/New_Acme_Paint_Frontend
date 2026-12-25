@@ -126,7 +126,9 @@ export function buildLabelsHtml(
   const isLargePortrait = width === 100 && height === 150;
   const isSmallPortrait = width === 70 && height === 100;
   const isProductLabel = width === 100 && (height === 70 || height === 100);
-  const rotateDesign = isLargePortrait ? !previewUnrotated : paper.rotate && isProductLabel;
+  const rotateDesign = isLargePortrait
+    ? !previewUnrotated
+    : paper.rotate && isProductLabel && height === 100;
   const isLargeProduct = (width === 100 && (height === 70 || height === 100)) ||
     (isLargePortrait && rotateDesign);
   const isShortHeight = width === 100 && height === 70;
@@ -185,9 +187,11 @@ export function buildLabelsHtml(
       ? `<div class="print-small-sheet">${labelMarkup.join('')}</div>`
       : `<div class="print-single-sheet">${labelMarkup.join('')}</div>`)
     : rows.join('');
-  const printPageHeight = isCompactSquare
-    ? (paper.columns === 2 ? compactSheetHeight : height)
-    : printLabelHeight;
+  const printPageHeight = width === 100 && height === 100
+    ? 65
+    : isCompactSquare
+      ? (paper.columns === 2 ? compactSheetHeight : height)
+      : printLabelHeight;
   const printPageWidth = isCompactSquare && paper.columns === 1 ? width : pageWidth;
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Labels</title><style>
