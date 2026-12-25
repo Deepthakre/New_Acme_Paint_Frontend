@@ -470,7 +470,8 @@ function useLabelPaper() {
     measuredRollWidth <= 108
   );
   const isForcedRotatedPortrait = width === 100 && height === 150;
-  const canRotateDesign = width === 100 && height === 100;
+  const canRotateDesign = (width === 100 && (height === 70 || height === 100)) ||
+    (width === 70 && height === 100);
   const paper: LabelPaper = {
     width,
     height,

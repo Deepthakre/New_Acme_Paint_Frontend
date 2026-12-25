@@ -128,10 +128,12 @@ export function buildLabelsHtml(
   const isProductLabel = width === 100 && (height === 70 || height === 100);
   const rotateDesign = isLargePortrait
     ? !previewUnrotated
-    : paper.rotate && isProductLabel && height === 100;
+    : paper.rotate && (isProductLabel || isSmallPortrait);
   const isLargeProduct = (width === 100 && (height === 70 || height === 100)) ||
-    (isLargePortrait && rotateDesign);
-  const isShortHeight = width === 100 && height === 70;
+    (isLargePortrait && rotateDesign) ||
+    (isSmallPortrait && rotateDesign);
+  const isShortHeight = (width === 100 && height === 70) ||
+    (isSmallPortrait && rotateDesign);
   const printLabelHeight = height;
   const isStructuredProductLabel = isProductLabel || isLargePortrait || isSmallPortrait;
   const isLandscape = width > height;
