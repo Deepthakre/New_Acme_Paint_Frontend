@@ -11,7 +11,6 @@ export default function PageShell({ children }: { children: ReactNode }) {
     Manufacturing: 'Production batches, product catalogue and QR operations',
     Warehouse: 'Dispatch, delivery tracking and stock movement',
     'Dealer Sale': 'Dealer receipts, customer sales and returns',
-    'Customer Verify': 'Check that your paint is genuine',
     Dashboard: 'Business overview, orders, stock and operational reporting',
     Accessories: 'Tools, brushes, rollers and accessory inventory',
     'Dealer Portal': 'Orders, purchase history, billing and vouchers',

@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 // import PageShell from '../../components/layout/PageShell';
 import PainterShell from '../../components/layout/PainterShell';
-import { Panel, Flash, StatCard } from '../../components/ui/Misc';
+import { Panel, Flash, Modal, StatCard } from '../../components/ui/Misc';
 import { Field, TextInput } from '../../components/ui/Field';
 import Button, { LinkButton } from '../../components/ui/Button';
 import QrScanner from '../../components/ui/QrScanner';
 import StatusPill from '../../components/ui/StatusPill';
 import PainterVerify from './PainterVerify';
+import ProductQrVerification from './ProductQrVerification';
 import { rewardApi, getSession, clearSession, rememberSaved, UPI_RE, type PainterSession } from '../../lib/rewardApi';
 import { formatPaise, type ClaimOutcome, type CodeInfo, type MyClaim } from '../../types';
 
-const LABEL: Record<string, string> = { QUEUED: 'Sending', PROCESSING: 'On its way', PAID: 'Received', FAILED: 'Failed' };
+const LABEL: Record<string, string> = { QUEUED: 'Pending', PROCESSING: 'Processing', PAID: 'Successful', FAILED: 'Failed' };
 const fmt = (iso?: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 
 /**
@@ -21,6 +22,8 @@ const fmt = (iso?: string | null) => (iso ? new Date(iso).toLocaleString('en-IN'
  */
 export default function RewardRedeemPage() {
   const { code: codeParam } = useParams();
+  const [searchParams] = useSearchParams();
+  const productQr = searchParams.get('productQr');
   const [code, setCode] = useState(codeParam || '');
   const [session, setSession] = useState<PainterSession | null>(() => getSession());
   const [info, setInfo] = useState<CodeInfo | null>(null);
@@ -178,6 +181,14 @@ export default function RewardRedeemPage() {
     if (canSubmit) setConfirming(true);
   }
 
+  if (productQr) {
+    return (
+      <PainterShell>
+        <ProductQrVerification key={productQr} initialQr={productQr} />
+      </PainterShell>
+    );
+  }
+
   // ------------------------------------------------------------------ not verified yet
   if (!session) {
     return (
@@ -197,7 +208,7 @@ export default function RewardRedeemPage() {
   const history = rows.filter((c) => c.status === 'PAID');
 
   const claimCard = result ? (
-        <Panel title={failed ? 'Payment did not go through' : paid ? '✓ Reward sent!' : '✓ Reward on its way!'} subtitle={`${result.size} bucket · ${formatPaise(result.amountPaise)}`}>
+        <Panel title={failed ? 'Payment did not go through' : paid ? '✓ Reward successful!' : result.status === 'PROCESSING' ? 'Reward processing' : 'Reward pending'} subtitle={`${result.size} bucket · ${formatPaise(result.amountPaise)}`}>
           <Flash kind="err">{error}</Flash>
           <div className={`p-5 rounded-xl border mb-5 bg-white ${failed ? 'border-red' : 'border-green'}`}>
             <div className={`text-2xl font-semibold ${failed ? 'text-red' : 'text-green'}`}>{formatPaise(result.amountPaise)}</div>
@@ -233,7 +244,7 @@ export default function RewardRedeemPage() {
           <div className="mb-4"><LinkButton type="button" onClick={() => { setCode(''); setError(''); window.history.replaceState(null, '', '/r'); }}>Scan / enter a different code</LinkButton></div>
         )}
 
-        {info && !confirming && (
+        {info && (
           <form onSubmit={onSubmit} className="grid gap-4 max-w-xl">
             <div className="p-4 rounded-xl border border-green bg-white">
               <div className="text-xs uppercase font-semibold text-ink-soft">Your reward · आपका इनाम</div>
@@ -251,17 +262,19 @@ export default function RewardRedeemPage() {
         )}
 
         {info && confirming && (
-          <div className="grid gap-4 max-w-xl">
-            <div className="p-5 rounded-xl border border-ochre bg-white">
-              <div className="text-sm">Please confirm · कृपया पुष्टि करें</div>
-              <div className="text-2xl font-semibold mt-1">{formatPaise(info.amountPaise)} → <span className="mono break-all">{upi.trim().toLowerCase()}</span></div>
-              <div className="text-sm text-ink-soft mt-2">{name.trim()} · {city.trim()} · {session.mobile}</div>
+          <Modal title="Please confirm · कृपया पुष्टि करें" onClose={() => !busy && setConfirming(false)}>
+            <div className="grid gap-4 max-w-xl">
+              <div className="p-5 rounded-xl border border-ochre bg-white">
+                <div className="text-2xl font-semibold mt-1">{formatPaise(info.amountPaise)} → <span className="mono break-all">{upi.trim().toLowerCase()}</span></div>
+                <div className="text-sm mt-2">Payout method: <strong>UPI ID</strong></div>
+                <div className="text-sm text-ink-soft mt-2">{name.trim()} · {city.trim()} · {session.mobile}</div>
+              </div>
+              <div className="flex gap-3 flex-wrap">
+                <Button variant="green" disabled={busy} onClick={claim}>{busy ? 'Confirming…' : 'Confirm'}</Button>
+                <Button variant="violet" disabled={busy} onClick={() => setConfirming(false)}>Edit details</Button>
+              </div>
             </div>
-            <div className="flex gap-3 flex-wrap">
-              <Button variant="green" disabled={busy} onClick={claim}>{busy ? 'Sending…' : `Yes, send ${formatPaise(info.amountPaise)}`}</Button>
-              <Button variant="violet" disabled={busy} onClick={() => setConfirming(false)}>Edit details</Button>
-            </div>
-          </div>
+          </Modal>
         )}
       </Panel>
   );

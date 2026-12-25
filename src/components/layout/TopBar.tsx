@@ -3,12 +3,12 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { ROLE_TABS, ROLE_LABELS, TAB_META } from '../../lib/constants';
 import {
-  IconFactory, IconWarehouse, IconStorefront, IconShieldCheck, IconGauge,
+  IconFactory, IconWarehouse, IconStorefront, IconGauge,
   IconBoxes, IconClipboardList, IconUsers, IconLogOut, IconDroplet, IconX,IconQrCode,
 } from '../ui/Icons';
 
 const TAB_ICONS: Record<string, (props: { className?: string }) => ReactNode> = {
-  mfg: IconFactory, wh: IconWarehouse, crm: IconStorefront, verify: IconShieldCheck,
+  mfg: IconFactory, wh: IconWarehouse, crm: IconStorefront,
   dash: IconGauge, acc: IconBoxes, portal: IconClipboardList, sales: IconUsers,
   rewards: IconQrCode,
 };

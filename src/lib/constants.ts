@@ -9,7 +9,7 @@ export const ROLE_TABS: Record<Role, string[]> = {
   warehouse: ['wh'],
   dealer: ['crm', 'portal'],
   salesrep: ['sales'],
-  customer: ['verify'],
+  customer: [],
 };
 
 
@@ -33,7 +33,6 @@ export const TAB_META: TabMeta[] = [
   { key: 'mfg', num: '01', label: 'Manufacturing', path: '/manufacturing' },
   { key: 'wh', num: '02', label: 'Warehouse', path: '/warehouse' },
   { key: 'crm', num: '03', label: 'Dealer Sale', path: '/dealer-sale' },
-  { key: 'verify', num: '04', label: 'Customer Verify', path: '/verify' },
   { key: 'dash', num: '05', label: 'Dashboard', path: '/dashboard' },
   { key: 'acc', num: '06', label: 'Accessories', path: '/accessories' },
   { key: 'portal', num: '07', label: 'Dealer Portal', path: '/dealer-portal' },
@@ -255,5 +254,5 @@ export const ROLE_HOME: Record<Role, string> = {
   warehouse: '/warehouse',
   dealer: '/dealer-sale',
   salesrep: '/sales-team',
-  customer: '/verify',
+  customer: '/r',
 };

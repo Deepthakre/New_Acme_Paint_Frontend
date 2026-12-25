@@ -7,6 +7,7 @@ import axios, { AxiosError, type AxiosInstance } from 'axios';
 import type {
   User,
   RegisterPayload,
+  SalesRepDealerRegistrationPayload,
   DealerProfile,
   Product,
   Carton,
@@ -36,6 +37,7 @@ import type {
   RewardRate,
   RewardStats,
   GenerateBarcodesResult,
+  ActiveRewardBarcode,
   RewardBarcodeActivationResult,
   BarcodeRun,
   RewardClaimRow,
@@ -115,7 +117,9 @@ api.interceptors.response.use(
   (res) => res,
   async (error: AxiosError<{ message?: string }>) => {
     const original = error.config as (typeof error.config & { _retry?: boolean }) | undefined;
-    if (error.response?.status === 401 && original && !original._retry && !original.url?.includes('/auth/')) {
+    const requestPath = original?.url?.split('?')[0];
+    const isSessionEndpoint = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'].includes(requestPath ?? '');
+    if (error.response?.status === 401 && original && !original._retry && !isSessionEndpoint) {
       original._retry = true;
       const token = await refreshAccessToken();
       if (token) {
@@ -223,6 +227,10 @@ export async function register(payload: RegisterPayload): Promise<User> {
   const data = await post<{ user: User; accessToken: string }>('/auth/register', payload);
   setAccessToken(data.accessToken);
   return data.user;
+}
+
+export async function registerDealerForSalesRep(payload: SalesRepDealerRegistrationPayload): Promise<User> {
+  return post('/auth/salesrep/dealers', payload);
 }
 
 export async function logout(): Promise<void> {
@@ -442,6 +450,9 @@ export async function getBarcodeRuns(): Promise<BarcodeRun[]> {
 export async function activateRewardBarcode(code: string): Promise<RewardBarcodeActivationResult> {
   return post('/admin/rewards/barcodes/activate', { code });
 }
+export async function listActiveRewardBarcodes(params: { page?: number; limit?: number } = {}) {
+  return getPage<ActiveRewardBarcode>('/admin/rewards/barcodes/active', params);
+}
 export async function voidBarcode(serial: string, reason: string): Promise<void> {
   await post('/admin/rewards/barcodes/void', { serial, reason });
 }
@@ -482,4 +493,5 @@ export const paged = {
   fullProductLog: (params: { page?: number; limit?: number; sort?: string; search?: string; status?: string }) =>getPage<Product>('/warehouse/products/full-log', params),
   rewardClaims: (params: { page?: number; limit?: number; status?: string; search?: string }) => getPage<RewardClaimRow>('/admin/rewards/claims', params),
   rewardPainters: (params: { page?: number; limit?: number; search?: string }) => getPage<PainterAdminRow>('/admin/rewards/painters', params),
+  activeRewardBarcodes: (params: { page?: number; limit?: number }) => listActiveRewardBarcodes(params),
 };
