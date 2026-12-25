@@ -467,7 +467,7 @@ function useLabelPaper() {
     measuredRollWidth >= minimumRollWidth &&
     measuredRollWidth <= 108
   );
-  const canRotateDesign = width === 100 && (height === 70 || height === 100);
+  const canRotateDesign = width === 100 && (height === 70 || height === 100 || height === 150);
   const paper: LabelPaper = {
     width,
     height,
@@ -495,7 +495,7 @@ function useLabelPaper() {
               aria-pressed={selectedPreset?.key === preset.key}
               onClick={() => {
                 setSelectedPreset(preset);
-                setRotateDesign(false);
+                setRotateDesign(preset.width === 100 && preset.height === 150);
                 if (preset.key === '50x50') setColumns(2);
                 if (preset.width * 2 + COMPACT_LABEL_GAP_MM > 108) setColumns(1);
               }}
