@@ -16,7 +16,7 @@ export default function PageShell({ children }: { children: ReactNode }) {
     'Dealer Portal': 'Orders, purchase history, billing and vouchers',
     'Sales Team': 'Dealer order booking, targets and purchase history',
     'Painter Rewards': 'Reward stickers, rates, claims and automatic UPI payouts to painters',
-  };
+  }; 
 
   return (
     <div className="app-shell min-h-screen bg-bg">

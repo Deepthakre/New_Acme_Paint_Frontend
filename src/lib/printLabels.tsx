@@ -334,7 +334,7 @@ export function buildLabelsHtml(
     .large-product .product-qr { flex-basis:40mm; width:40mm; height:40mm; }
     .large-product .product-details { align-self:baseline; font-size:14px; line-height:1.15; }
     .large-product .product-footer { font-size:12px; line-height:1.15; }
-    .large-product.short-height .product-main { max-height:33mm; }
+    .large-product.short-height .product-main { max-height:none; align-items:stretch; }
     .large-product.short-height .product-qr { flex-basis:30mm; width:30mm; height:30mm; }
     .large-product.short-height .product-details { font-size:12px; line-height:1.1; }
     .large-product.short-height .footer-divider { margin:2px 0; }
@@ -396,10 +396,7 @@ export function buildLabelsHtml(
     .short-height .product-footer { display:flex; flex-direction:column; gap:.6mm; }
     .short-height .product-address { margin-top:0; }
     .short-height .product-contacts { column-gap:1.5mm; row-gap:.4mm; }
-    .rotated-label.short-height .product-main {
-      max-height:none; align-items:stretch;
-    }
-    .rotated-label.short-height .product-details {
+    .large-product.short-height .product-details {
       align-self:stretch; justify-content:space-between;
     }
     .short-height .product-detail {
