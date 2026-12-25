@@ -197,7 +197,9 @@ export function buildLabelsHtml(
       print-color-adjust: exact;
     }
     .label-row {
-      width: ${pageWidth}mm; height: ${printLabelHeight}mm; display:flex; flex-flow:row nowrap; gap: ${COMPACT_LABEL_GAP_MM}mm;
+      width: ${width === 100 && height === 100 ? 100 : pageWidth}mm;
+      height: ${width === 100 && height === 100 ? 70 : printLabelHeight}mm;
+      display:flex; flex-flow:row nowrap; gap: ${COMPACT_LABEL_GAP_MM}mm;
       justify-content: ${paper.columns === 2 ? 'center' : 'start'}; overflow:hidden;
       page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid;
     }
