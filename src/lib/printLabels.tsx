@@ -31,6 +31,7 @@ export const LABEL_TEMPLATES = [
 
 export type LabelTemplate = (typeof LABEL_TEMPLATES)[number]['id'];
 export const COMPACT_LABEL_GAP_MM = 0;
+const COMPACT_LABEL_ROW_GAP_MM = 2;
 
 export interface CompactLabelOptions {
   spacingMm: number;
@@ -183,7 +184,8 @@ export function buildLabelsHtml(
   const compactBody = isCompactSquare
     ? compactPages.join('')
     : rows.join('');
-  const compactPageHeight = Math.ceil(4 / paper.columns) * height;
+  const compactPageRows = Math.ceil(4 / paper.columns);
+  const compactPageHeight = compactPageRows * height + (compactPageRows - 1) * COMPACT_LABEL_ROW_GAP_MM;
   const printPageHeight = isCompactSquare
     ? compactPageHeight
     : printLabelHeight;
@@ -208,7 +210,8 @@ export function buildLabelsHtml(
     ${isCompactSquare ? `
     .compact-sheet-page {
       display:grid; direction:ltr; grid-template-columns:repeat(${paper.columns}, ${width}mm);
-      grid-auto-rows:${height}mm; column-gap:${paper.columns === 2 ? COMPACT_LABEL_GAP_MM : 0}mm; row-gap:0;
+      grid-auto-rows:${height}mm; column-gap:${paper.columns === 2 ? COMPACT_LABEL_GAP_MM : 0}mm;
+      row-gap:${COMPACT_LABEL_ROW_GAP_MM}mm;
       justify-content:center; align-content:start;
       width:${pageWidth}mm; height:${compactPageHeight}mm; overflow:hidden;
       break-after:page; page-break-after:always; break-inside:avoid; page-break-inside:avoid;
