@@ -141,6 +141,9 @@ export function buildLabelsHtml(
   const isLandscape = width > height;
   const rotatedBoxWidth = height;
   const rotatedBoxHeight = width;
+  const rotatedTransform = isWideProduct
+    ? 'translate(-83%,-40%) rotate(90deg)'
+    : 'translate(-50%,-50%) rotate(90deg)';
   const padding = isCompactSquare ? 1 : isStructuredProductLabel ? 1.5 : 2;
   const padX = padding;
   const padY = padding;
@@ -247,7 +250,7 @@ export function buildLabelsHtml(
     .rotated-content {
       position:absolute; top:50%; left:50%; width:${rotatedBoxWidth}mm; height:${rotatedBoxHeight}mm;
       padding:${padY}mm ${padX}mm; overflow:hidden; display:flex; flex-direction:row;
-      align-items:center; gap:${gap}mm; transform:translate(-50%,-50%) rotate(90deg);
+      align-items:center; gap:${gap}mm; transform:${rotatedTransform};
       transform-origin:center;
     }
     .rotated-content .info { width:auto; height:auto; flex:1; }
@@ -345,7 +348,7 @@ export function buildLabelsHtml(
     .wide-product .product-label { gap:.2mm; padding:1.5mm; }
     .wide-product .product-header {
       padding:0 0 1mm; border-bottom:.45mm solid #111;
-      font-size:15px; line-height:1.1;
+      font-size:15px; line-height:1.1; font-weight:800;
     }
     .wide-product .product-main {
       min-height:0; flex:0 0 auto; align-items:flex-start; gap:3mm;
@@ -364,8 +367,11 @@ export function buildLabelsHtml(
       font-size:11px; line-height:1.1;
     }
     .wide-product .product-footer {
-      padding-top:0; border-top:.35mm solid #111; font-size:10px; line-height:1.2;
+      padding-top:0; border-top:.35mm solid #111; font-size:10px !important; line-height:1.2;
     }
+    .wide-product .product-details, .wide-product .product-details *,
+    .wide-product .product-footer, .wide-product .product-footer *,
+    .wide-product .product-mrp, .wide-product .product-mrp * { font-weight:700; }
     .rotated-professional .product-label {
       gap:1.5mm; padding:3mm; border:.45mm solid #111; border-radius:1.5mm;
     }
