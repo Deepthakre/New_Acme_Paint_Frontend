@@ -30,7 +30,6 @@ export const LABEL_TEMPLATES = [
 ] as const;
 
 export type LabelTemplate = (typeof LABEL_TEMPLATES)[number]['id'];
-export type LabelDesign = 'standard' | 'professional';
 export const COMPACT_LABEL_GAP_MM = 2;
 
 export interface CompactLabelOptions {
@@ -107,7 +106,7 @@ function renderProductLabel(label: PrintableLabel, qrMarkup: string, compact: bo
     ${!compact ? '<div class="double-rule footer-divider"></div>' : ''}
     <footer class="product-footer">
       ${company ? `<span class="product-contact"><strong>Manufactured By:</strong> ${esc(company.value)}</span>` : ''}
-      ${address ? `<div class="product-address"><strong>Address:</strong> ${esc(address.value)}</div>` : ''}
+      ${!compact && address ? `<div class="product-address"><strong>Address:</strong> ${esc(address.value)}</div>` : ''}
       <div class="product-contacts">${contactMarkup}</div>
       ${note}
     </footer>
@@ -118,15 +117,13 @@ export function buildLabelsHtml(
   labels: PrintableLabel[],
   paper: LabelPaper,
   template: LabelTemplate = 'bold-grid',
-  compactOptions: CompactLabelOptions = DEFAULT_COMPACT_LABEL_OPTIONS,
-  design: LabelDesign = 'standard'
+  compactOptions: CompactLabelOptions = DEFAULT_COMPACT_LABEL_OPTIONS
 ): string {
   const { width, height } = paper;
   const pageWidth = paper.columns === 2 ? paper.rollWidth : width;
   const isCompactSquare = width === 50 && height === 50;
   const isLargeProduct = width === 100 && (height === 70 || height === 100);
   const isShortHeight = width === 100 && height === 70;
-  const isProfessionalDesign = design === 'professional' && isShortHeight;
   const isLargePortrait = width === 100 && height === 150;
   const isProductLabel = width === 100 && (height === 70 || height === 100);
   const isStructuredProductLabel = isProductLabel || isLargePortrait;
@@ -154,7 +151,7 @@ export function buildLabelsHtml(
         const contents = rotateDesign
           ? `<div class="rotated-content product-rotated-content">${productLabel}</div>`
           : productLabel;
-        return `<section class="label product-label-section${isCompactSquare ? ` compact-product template-${template}` : ''}${isLargeProduct ? ' large-product' : ''}${isShortHeight ? ' short-height' : ''}${isProfessionalDesign ? ' professional-design' : ''}${isLargePortrait ? ' large-portrait' : ''}${rotateDesign ? ' rotated-label' : ''}">${contents}</section>`;
+        return `<section class="label product-label-section${isCompactSquare ? ` compact-product template-${template}` : ''}${isLargeProduct ? ' large-product' : ''}${isShortHeight ? ' short-height' : ''}${isLargePortrait ? ' large-portrait' : ''}${rotateDesign ? ' rotated-label' : ''}">${contents}</section>`;
       }
       const rowMarkup = l.rows
         .map(([k, v, pairedKey, pairedValue]) => {
@@ -180,7 +177,7 @@ export function buildLabelsHtml(
   const compactRowCount = paper.columns === 2 ? Math.ceil(labels.length / 2) : labels.length;
   const compactSheetHeight = isCompactSquare
     ? (paper.columns === 2
-      ? compactRowCount * height + Math.max(0, compactRowCount - 1) * COMPACT_LABEL_GAP_MM
+      ? compactRowCount * height
       : labels.length * height)
     : height;
   const compactBody = isCompactSquare
@@ -212,7 +209,7 @@ export function buildLabelsHtml(
     ${isCompactSquare ? `
     .print-small-sheet {
       display: grid; direction: ltr; grid-template-columns: repeat(2, ${width}mm);
-      grid-auto-rows: ${height}mm; column-gap: ${COMPACT_LABEL_GAP_MM}mm; row-gap: ${COMPACT_LABEL_GAP_MM}mm;
+      grid-auto-rows: ${height}mm; column-gap: ${COMPACT_LABEL_GAP_MM}mm; row-gap: 0;
       width: ${pageWidth}mm; height: ${compactSheetHeight}mm;
       overflow: hidden; break-inside: avoid; page-break-inside: avoid;
     }
@@ -291,7 +288,9 @@ export function buildLabelsHtml(
       display:block; width:100%; min-width:0; text-align:left; overflow-wrap:anywhere;
       font-size:calc(8.25pt * var(--compact-label-font-scale)); line-height:1.05; font-weight:900;
     }
-    .compact-product .product-main { gap:var(--compact-label-spacing); }
+    .compact-product .product-main {
+      min-height:0; flex:0 1 auto; display:flex; align-items:center; gap:2mm; overflow:hidden;
+    }
     .compact-product .product-qr { flex-basis:16mm; width:16mm; height:16mm; }
     .compact-product .product-qr svg { shape-rendering:crispEdges; }
     .compact-product .product-qr .qr, .compact-product .product-qr .qr svg { width:100%; height:100%; }
@@ -322,33 +321,6 @@ export function buildLabelsHtml(
     .large-product.short-height .product-details { font-size:12px; line-height:1.1; }
     .large-product.short-height .footer-divider { margin:2px 0; }
     .large-product.short-height .product-footer { font-size:12px; line-height:1.1; }
-    .professional-design { border:.25mm solid #222; }
-    .professional-design .product-label { gap:.8mm; padding:1.5mm; }
-    .professional-design .product-name-box {
-      display:block; min-height:0; padding:0 0 1.2mm; border:0; border-bottom:.3mm solid #333;
-      font-size:18px; line-height:1.05; letter-spacing:.1px; text-align:left;
-    }
-    .professional-design .product-name-box .v { display:block; text-align:left; }
-    .professional-design .product-main { align-items:center; gap:3mm; }
-    .professional-design .product-details { gap:.5mm; font-size:12px; line-height:1.15; }
-    .professional-design .product-detail {
-      display:grid; grid-template-columns:14mm minmax(0,1fr); gap:1.5mm; align-items:baseline;
-      padding:.3mm 0; border:0;
-    }
-    .professional-design .product-detail .k {
-      color:#444; font-size:9px; font-weight:800; letter-spacing:.2px; text-transform:uppercase;
-    }
-    .professional-design .product-detail .v { min-width:0; overflow-wrap:anywhere; }
-    .professional-design .product-price-detail {
-      display:flex; align-items:baseline; justify-content:space-between; gap:1mm;
-      margin-top:.5mm; padding:.5mm 1.2mm; border:.25mm solid #111; border-radius:.6mm;
-      font-size:12px;
-    }
-    .professional-design .product-price-detail .k { font-size:10px; }
-    .professional-design .product-price-detail .v { font-size:15px; font-weight:900; }
-    .professional-design .footer-divider { height:.4mm; flex-basis:.4mm; margin:2px 0; border-bottom:0; }
-    .professional-design .product-footer { font-size:10px; line-height:1.2; }
-    .professional-design .product-address { margin-top:.5mm; }
     .short-height .product-details { gap:.15mm; }
     .short-height .product-footer { display:flex; flex-direction:column; gap:.6mm; }
     .short-height .product-address { margin-top:0; }
@@ -494,8 +466,7 @@ export function printThermalLabels(
   labels: PrintableLabel[],
   paper: LabelPaper,
   template: LabelTemplate = 'bold-grid',
-  compactOptions: CompactLabelOptions = DEFAULT_COMPACT_LABEL_OPTIONS,
-  design: LabelDesign = 'standard'
+  compactOptions: CompactLabelOptions = DEFAULT_COMPACT_LABEL_OPTIONS
 ): void {
   if (labels.length === 0) return;
   if (
@@ -505,7 +476,7 @@ export function printThermalLabels(
     window.alert(`Two-across printing needs a usable roll width from ${paper.width * 2 + 2} mm to 108 mm.`);
     return;
   }
-  const html = buildLabelsHtml(labels, paper, template, compactOptions, design);
+  const html = buildLabelsHtml(labels, paper, template, compactOptions);
 
   const win = window.open('', '_blank', 'width=900,height=700');
   if (!win) {
