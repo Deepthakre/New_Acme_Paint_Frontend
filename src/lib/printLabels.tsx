@@ -129,6 +129,8 @@ export function buildLabelsHtml(
   const isStructuredProductLabel = isProductLabel || isLargePortrait;
   const isLandscape = width > height;
   const rotateDesign = paper.rotate && isProductLabel;
+  const fitSquareDesign = isShortHeight && !rotateDesign;
+  const squareDesignScale = Math.min(width / 100, height / 100);
   const printLabelHeight = height;
   const rotatedBoxWidth = height;
   const rotatedBoxHeight = width;
@@ -151,7 +153,7 @@ export function buildLabelsHtml(
         const contents = rotateDesign
           ? `<div class="rotated-content product-rotated-content">${productLabel}</div>`
           : productLabel;
-        return `<section class="label product-label-section${isCompactSquare ? ` compact-product template-${template}` : ''}${isLargeProduct ? ' large-product' : ''}${isShortHeight ? ' short-height' : ''}${isLargePortrait ? ' large-portrait' : ''}${rotateDesign ? ' rotated-label' : ''}">${contents}</section>`;
+        return `<section class="label product-label-section${isCompactSquare ? ` compact-product template-${template}` : ''}${isLargeProduct ? ' large-product' : ''}${isShortHeight && !fitSquareDesign ? ' short-height' : ''}${fitSquareDesign ? ' fit-square-design' : ''}${isLargePortrait ? ' large-portrait' : ''}${rotateDesign ? ' rotated-label' : ''}">${contents}</section>`;
       }
       const rowMarkup = l.rows
         .map(([k, v, pairedKey, pairedValue]) => {
@@ -288,16 +290,17 @@ export function buildLabelsHtml(
       font-size:calc(8.25pt * var(--compact-label-font-scale) + 1px); line-height:1.05; font-weight:900;
     }
     .compact-product .product-main {
-      min-height:0; flex:0 1 auto; display:flex; align-items:center; gap:.4mm; overflow:hidden;
+      min-height:0; flex:0 1 auto; display:flex; align-items:center; gap:.2mm; overflow:hidden;
     }
     .compact-footer-divider { flex:0 0 .2mm; height:.2mm; width:100%; border-top:.2mm solid #111; }
-    .compact-product .product-qr { flex-basis:14mm; width:14mm; height:14mm; }
+    .compact-product .product-qr { flex-basis:13mm; width:13mm; height:13mm; }
     .compact-product .product-qr svg { shape-rendering:crispEdges; }
     .compact-product .product-qr .qr, .compact-product .product-qr .qr svg { width:100%; height:100%; }
     .compact-product .product-details {
       min-width:0; flex:1 1 0; align-self:center; justify-content:flex-start;
       gap:0; font-size:calc(7pt * var(--compact-label-font-scale) + 1px); line-height:1; font-weight:800;
     }
+    .compact-product .product-detail { min-width:0; max-width:100%; overflow-wrap:anywhere; }
     .compact-product .product-footer { font-size:calc(5.7pt * var(--compact-label-font-scale) + 1px); line-height:1.15; font-weight:800; }
     .compact-product .product-detail { font-weight:800; }
     .compact-product .product-detail .k { font-weight:900; }
@@ -305,7 +308,7 @@ export function buildLabelsHtml(
     .compact-product .product-address, .compact-product .product-contact { font-weight:800; }
     .compact-product .product-note { font-weight:900; }
     .compact-product.template-split-info .product-main { flex-direction:row-reverse; }
-    .compact-product.template-split-info .product-qr { flex-basis:14mm; width:14mm; height:14mm; }
+    .compact-product.template-split-info .product-qr { flex-basis:13mm; width:13mm; height:13mm; }
     .compact-product.template-large-type .product-qr { flex-basis:13mm; width:13mm; height:13mm; }
     .compact-product.template-large-type .product-details { font-size:calc(7.5pt * var(--compact-label-font-scale) + 1px); line-height:1; }
     .compact-product.template-large-type .product-footer { font-size:calc(5.9pt * var(--compact-label-font-scale) + 1px); }
@@ -326,6 +329,11 @@ export function buildLabelsHtml(
     .large-product.short-height .product-details { font-size:12px; line-height:1.1; }
     .large-product.short-height .footer-divider { margin:2px 0; }
     .large-product.short-height .product-footer { font-size:12px; line-height:1.1; }
+    .fit-square-design { padding:0; border:0; }
+    .fit-square-design .product-label {
+      position:absolute; top:50%; left:50%; width:100mm; height:100mm; padding:1.5mm;
+      transform:translate(-50%,-50%) scale(${squareDesignScale}); transform-origin:center;
+    }
     .short-height .product-details { gap:.15mm; }
     .short-height .product-footer { display:flex; flex-direction:column; gap:.6mm; }
     .short-height .product-address { margin-top:0; }
