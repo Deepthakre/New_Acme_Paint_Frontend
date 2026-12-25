@@ -280,25 +280,25 @@ export function buildLabelsHtml(
       line-height:1.08; font-weight:900; overflow:visible;
     }
     .compact-product .product-name-box .k {
-      font-size:calc(5.5pt * var(--compact-label-font-scale)); line-height:1; white-space:nowrap;
+      font-size:calc(5.5pt * var(--compact-label-font-scale) + 1px); line-height:1; white-space:nowrap;
       letter-spacing:.15px; text-transform:uppercase;
     }
     .compact-product .product-name-box .v {
       display:block; width:100%; min-width:0; text-align:left; overflow-wrap:anywhere;
-      font-size:calc(8.25pt * var(--compact-label-font-scale)); line-height:1.05; font-weight:900;
+      font-size:calc(8.25pt * var(--compact-label-font-scale) + 1px); line-height:1.05; font-weight:900;
     }
     .compact-product .product-main {
-      min-height:0; flex:0 1 auto; display:flex; align-items:center; gap:1mm; overflow:hidden;
+      min-height:0; flex:0 1 auto; display:flex; align-items:center; gap:.5mm; overflow:hidden;
     }
     .compact-footer-divider { flex:0 0 .2mm; height:.2mm; width:100%; border-top:.2mm solid #111; }
-    .compact-product .product-qr { flex-basis:16mm; width:16mm; height:16mm; }
+    .compact-product .product-qr { flex-basis:15mm; width:15mm; height:15mm; }
     .compact-product .product-qr svg { shape-rendering:crispEdges; }
     .compact-product .product-qr .qr, .compact-product .product-qr .qr svg { width:100%; height:100%; }
     .compact-product .product-details {
       align-self:center; justify-content:flex-start;
-      gap:0; font-size:calc(7pt * var(--compact-label-font-scale)); line-height:1; font-weight:800;
+      gap:0; font-size:calc(7pt * var(--compact-label-font-scale) + 1px); line-height:1; font-weight:800;
     }
-    .compact-product .product-footer { font-size:calc(5.7pt * var(--compact-label-font-scale)); line-height:1.15; font-weight:800; }
+    .compact-product .product-footer { font-size:calc(5.7pt * var(--compact-label-font-scale) + 1px); line-height:1.15; font-weight:800; }
     .compact-product .product-detail { font-weight:800; }
     .compact-product .product-detail .k { font-weight:900; }
     .compact-product .product-detail .v { font-weight:800; }
@@ -307,8 +307,8 @@ export function buildLabelsHtml(
     .compact-product.template-split-info .product-main { flex-direction:row-reverse; }
     .compact-product.template-split-info .product-qr { flex-basis:15mm; width:15mm; height:15mm; }
     .compact-product.template-large-type .product-qr { flex-basis:13mm; width:13mm; height:13mm; }
-    .compact-product.template-large-type .product-details { font-size:calc(7.5pt * var(--compact-label-font-scale)); line-height:1; }
-    .compact-product.template-large-type .product-footer { font-size:calc(5.9pt * var(--compact-label-font-scale)); }
+    .compact-product.template-large-type .product-details { font-size:calc(7.5pt * var(--compact-label-font-scale) + 1px); line-height:1; }
+    .compact-product.template-large-type .product-footer { font-size:calc(5.9pt * var(--compact-label-font-scale) + 1px); }
     .compact-product .product-address { margin-top:0; }
     .compact-product .product-contacts {
       column-gap:var(--compact-label-spacing); row-gap:calc(var(--compact-label-spacing) + .2mm);
