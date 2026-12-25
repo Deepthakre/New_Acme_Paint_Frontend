@@ -174,19 +174,18 @@ export function buildLabelsHtml(
     rows.push(`<div class="label-row">${labelMarkup.slice(index, index + paper.columns).join('')}</div>`);
   }
 
-  const compactRowCount = paper.columns === 2 ? Math.ceil(labels.length / 2) : labels.length;
-  const compactSheetHeight = isCompactSquare
-    ? (paper.columns === 2
-      ? compactRowCount * height
-      : labels.length * height)
-    : height;
+  const compactPages: string[] = [];
+  if (isCompactSquare) {
+    for (let index = 0; index < labelMarkup.length; index += 4) {
+      compactPages.push(`<div class="compact-sheet-page">${labelMarkup.slice(index, index + 4).join('')}</div>`);
+    }
+  }
   const compactBody = isCompactSquare
-    ? (paper.columns === 2
-      ? `<div class="print-small-sheet">${labelMarkup.join('')}</div>`
-      : `<div class="print-single-sheet">${labelMarkup.join('')}</div>`)
+    ? compactPages.join('')
     : rows.join('');
+  const compactPageHeight = Math.ceil(4 / paper.columns) * height;
   const printPageHeight = isCompactSquare
-    ? (paper.columns === 2 ? compactSheetHeight : height)
+    ? compactPageHeight
     : printLabelHeight;
   const printPageWidth = isCompactSquare && paper.columns === 1 ? width : pageWidth;
 
@@ -207,15 +206,14 @@ export function buildLabelsHtml(
     }
     .label-row:last-child { page-break-after: auto; break-after: auto; }
     ${isCompactSquare ? `
-    .print-small-sheet {
-      display: grid; direction: ltr; grid-template-columns: repeat(2, ${width}mm);
-      grid-auto-rows: ${height}mm; column-gap: ${COMPACT_LABEL_GAP_MM}mm; row-gap: 0;
-      width: ${pageWidth}mm; height: ${compactSheetHeight}mm;
-      overflow: hidden; break-inside: avoid; page-break-inside: avoid;
+    .compact-sheet-page {
+      display:grid; direction:ltr; grid-template-columns:repeat(${paper.columns}, ${width}mm);
+      grid-auto-rows:${height}mm; column-gap:${paper.columns === 2 ? COMPACT_LABEL_GAP_MM : 0}mm; row-gap:0;
+      justify-content:center; align-content:start;
+      width:${pageWidth}mm; height:${compactPageHeight}mm; overflow:hidden;
+      break-after:page; page-break-after:always; break-inside:avoid; page-break-inside:avoid;
     }
-    .print-single-sheet { display: block; width: ${width}mm; }
-    .print-single-sheet .label { break-after: page; page-break-after: always; }
-    .print-single-sheet .label:last-child { break-after: auto; page-break-after: auto; }
+    .compact-sheet-page:last-child { break-after:auto; page-break-after:auto; }
     .compact-square { border: 0; box-sizing: border-box; }
     ` : ''}
     .label {
@@ -289,12 +287,15 @@ export function buildLabelsHtml(
       font-size:calc(8.25pt * var(--compact-label-font-scale)); line-height:1.05; font-weight:900;
     }
     .compact-product .product-main {
-      min-height:0; flex:0 1 auto; display:flex; align-items:center; gap:2mm; overflow:hidden;
+      min-height:0; flex:1 1 auto; display:flex; align-items:center; gap:2mm; overflow:hidden;
     }
     .compact-product .product-qr { flex-basis:16mm; width:16mm; height:16mm; }
     .compact-product .product-qr svg { shape-rendering:crispEdges; }
     .compact-product .product-qr .qr, .compact-product .product-qr .qr svg { width:100%; height:100%; }
-    .compact-product .product-details { gap:var(--compact-label-spacing); font-size:calc(7pt * var(--compact-label-font-scale)); line-height:1.08; font-weight:800; }
+    .compact-product .product-details {
+      align-self:stretch; justify-content:space-between;
+      gap:var(--compact-label-spacing); font-size:calc(7pt * var(--compact-label-font-scale)); line-height:1.08; font-weight:800;
+    }
     .compact-product .product-footer { font-size:calc(5.7pt * var(--compact-label-font-scale)); line-height:1.08; font-weight:700; }
     .compact-product .product-detail { font-weight:800; }
     .compact-product .product-detail .k { font-weight:900; }
