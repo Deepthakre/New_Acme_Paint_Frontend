@@ -30,7 +30,7 @@ export const LABEL_TEMPLATES = [
 ] as const;
 
 export type LabelTemplate = (typeof LABEL_TEMPLATES)[number]['id'];
-export const COMPACT_LABEL_GAP_MM = 0;
+export const COMPACT_LABEL_GAP_MM = 2;
 
 export interface CompactLabelOptions {
   spacingMm: number;
@@ -288,14 +288,14 @@ export function buildLabelsHtml(
       font-size:calc(8.25pt * var(--compact-label-font-scale) + 1px); line-height:1.05; font-weight:900;
     }
     .compact-product .product-main {
-      min-height:0; flex:0 1 auto; display:flex; align-items:center; gap:.5mm; overflow:hidden;
+      min-height:0; flex:0 1 auto; display:flex; align-items:center; gap:.4mm; overflow:hidden;
     }
     .compact-footer-divider { flex:0 0 .2mm; height:.2mm; width:100%; border-top:.2mm solid #111; }
-    .compact-product .product-qr { flex-basis:15mm; width:15mm; height:15mm; }
+    .compact-product .product-qr { flex-basis:14mm; width:14mm; height:14mm; }
     .compact-product .product-qr svg { shape-rendering:crispEdges; }
     .compact-product .product-qr .qr, .compact-product .product-qr .qr svg { width:100%; height:100%; }
     .compact-product .product-details {
-      align-self:center; justify-content:flex-start;
+      min-width:0; flex:1 1 0; align-self:center; justify-content:flex-start;
       gap:0; font-size:calc(7pt * var(--compact-label-font-scale) + 1px); line-height:1; font-weight:800;
     }
     .compact-product .product-footer { font-size:calc(5.7pt * var(--compact-label-font-scale) + 1px); line-height:1.15; font-weight:800; }
@@ -305,7 +305,7 @@ export function buildLabelsHtml(
     .compact-product .product-address, .compact-product .product-contact { font-weight:800; }
     .compact-product .product-note { font-weight:900; }
     .compact-product.template-split-info .product-main { flex-direction:row-reverse; }
-    .compact-product.template-split-info .product-qr { flex-basis:15mm; width:15mm; height:15mm; }
+    .compact-product.template-split-info .product-qr { flex-basis:14mm; width:14mm; height:14mm; }
     .compact-product.template-large-type .product-qr { flex-basis:13mm; width:13mm; height:13mm; }
     .compact-product.template-large-type .product-details { font-size:calc(7.5pt * var(--compact-label-font-scale) + 1px); line-height:1; }
     .compact-product.template-large-type .product-footer { font-size:calc(5.9pt * var(--compact-label-font-scale) + 1px); }
