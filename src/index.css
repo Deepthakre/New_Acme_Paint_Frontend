@@ -43,7 +43,7 @@
   box-shadow:0 8px 20px rgba(19,88,121,.24);
 }
 .brand-mark img { width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block; }
-.brand-name { font-family:'Sora',sans-serif;font-weight:700;font-size:16px;letter-spacing:-.035em;color:rgba(19,88,121,.24);line-height:1.1; }
+.brand-name { font-family:'Sora',sans-serif;font-weight:700;font-size:16px;letter-spacing:-.035em;color:#74C7C8;line-height:1.1; }
 .brand-name span { color:#74C7C8; }
 .brand-sub { font-size:8px;font-weight:700;letter-spacing:.17em;color:rgba(255,255,255,.42);margin-top:4px; }
 .sidebar-section-label { padding:0 12px 8px;font-size:9px;font-weight:800;letter-spacing:.16em;color:rgba(255,255,255,.35); }
@@ -1205,4 +1205,62 @@ body {
   .logout-confirm-modal { padding: 22px; border-radius: 18px; }
   .logout-confirm-actions { flex-direction: column-reverse; }
   .logout-cancel-btn, .logout-confirm-btn { width: 100%; }
+}
+
+/* ── Painter Rewards (/painter-rewards) ───────────────────────────── */
+/* A container, so layouts follow the space beside the sidebar rather than the screen width. */
+.rw-page { container-type:inline-size; min-width:0; }
+.rw-heading { margin:0 0 10px; color:#173241; font-size:13px; font-weight:700; }
+.rw-stats + .rw-heading { margin-top:20px; }
+.rw-heading.rw-divided { margin-top:22px; padding-top:18px; border-top:1px solid #e4ebed; }
+.rw-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.rw-stats.is-five { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.rw-page .stat-card { height:100%; min-height:0; }
+.rw-page .stat-number { font-size:22px; overflow-wrap:anywhere; }
+.rw-page .stat-label { font-size:10px; line-height:1.45; }
+.rw-page .stat-label span { display:block; margin-top:2px; text-transform:none; letter-spacing:0; font-size:11px; font-weight:600; }
+.rw-alert .stat-card { border-color:#efc9ce; background:#fff7f7; }
+.rw-alert .stat-number { color:#b63a4a; }
+
+.rw-tabs { margin:4px 0 14px; overflow-x:auto; }
+.rw-tabs .mfg-tab { white-space:nowrap; flex:0 0 auto; }
+.rw-switch { flex-wrap:wrap; margin-bottom:14px; box-shadow:none; }
+.rw-switch .mfg-tab { flex:1 0 auto; justify-content:center; }
+
+.rw-form { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; }
+.rw-form-top { margin-bottom:16px; }
+.rw-form > .rw-narrow { flex:0 1 244px; }
+.rw-form > .rw-wide { flex:1 1 240px; max-width:440px; }
+.rw-form > .ui-btn { min-height:44px; }
+.rw-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.rw-quick { min-height:44px; }
+.rw-page .ui-table td .mono.text-xs:first-child, .rw-page .rw-actions .ui-link-btn { white-space:nowrap; }
+
+.rw-print { display:grid; grid-template-columns:auto minmax(260px,1fr); align-items:start; gap:24px; }
+.rw-preview { min-width:0; max-width:100%; overflow-x:auto; }
+
+@container (max-width: 860px) {
+  .rw-stats, .rw-stats.is-five { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .rw-stats.is-five > :last-child { grid-column:span 2; }
+  .rw-print { grid-template-columns:minmax(0,1fr); }
+
+  /* Tables become one card per row; each cell is labelled from its data-label. */
+  .rw-page .ui-table-wrap { border:0; border-radius:0; background:transparent; overflow:visible; }
+  .rw-page .ui-table, .rw-page .ui-table tbody { display:block; width:100%; min-width:0; }
+  .rw-page .ui-table thead { display:none; }
+  .rw-page .ui-table tbody { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); gap:10px; }
+  .rw-page .ui-table tbody tr { display:block; min-width:0; padding:4px 13px; border:1px solid #e1eaed; border-radius:12px; background:#fff; }
+  .rw-page .ui-table tbody td { display:grid; grid-template-columns:96px minmax(0,1fr); align-items:center; gap:10px; width:auto; padding:8px 0; border:0; overflow-wrap:anywhere; white-space:normal; }
+  .rw-page .ui-table tbody td + td { border-top:1px solid #eef2f3; }
+  .rw-page .ui-table tbody td::before { content:attr(data-label); color:#7b8b93; font-family:'Inter',sans-serif; font-size:11px; font-weight:600; }
+  .rw-page .ui-table tbody td:not([data-label]) { display:block; }
+  .rw-page .ui-table tbody td:not([data-label])::before { content:none; }
+  .rw-page .ui-table tbody td.rw-actions:empty { display:none; }
+  .rw-page .ui-table tbody td .ui-input { min-width:0; }
+  .rw-page .ui-table tbody tr:has(.ui-table-empty) { grid-column:1 / -1; }
+  .rw-page .ui-link-btn { min-height:36px; padding-inline:14px; }
+}
+@container (max-width: 520px) {
+  .rw-form > .rw-narrow, .rw-form > .rw-wide, .rw-form > .ui-btn { flex:1 1 100%; max-width:none; }
+  .rw-switch .mfg-tab { flex:1 1 100%; }
 }

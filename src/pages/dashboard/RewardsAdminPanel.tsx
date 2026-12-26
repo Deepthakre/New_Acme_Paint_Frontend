@@ -24,27 +24,40 @@ export default function RewardsAdminPanel() {
   const loadStats = useCallback(() => { api.getRewardStats().then(setStats).catch((e) => setError(errMsg(e))); }, []);
   useEffect(() => { loadStats(); const t = setInterval(loadStats, 30000); return () => clearInterval(t); }, [loadStats]);
 
+  const money = (n: number | undefined) => (stats ? formatPaise(n) : '—');
+  const times = (n: number | undefined, word: string) => (stats ? `${n} ${word}${n === 1 ? '' : 's'}` : 'Loading…');
+
   return (
-    <Panel title="🎨 Painter Rewards — sticker barcode → automatic UPI payment" subtitle="Generate and print unique stickers, then activate each one in the Activate stickers tab before putting it inside a bucket. Painters can scan activated stickers and verify by OTP to claim the bucket-size reward to their UPI ID.">
+    <div className="rw-page">
       <Flash kind="err">{error}</Flash>
       {stats?.provider === 'mock' && <Flash kind="err">Payment mode is MOCK (testing). No real money is sent. Set PAYOUT_PROVIDER=razorpay on the server for live payments.</Flash>}
       {stats?.testMode && <Flash kind="ok">Payment mode is RAZORPAY TEST (sandbox). No real money is sent. Payouts stay “Processing” until you change their status in the RazorpayX test dashboard.</Flash>}
       {stats && stats.needsReview > 0 && <Flash kind="err">{stats.needsReview} payment(s) could not reach the payment gateway after many tries — open “Claims &amp; payouts” and press Retry.</Flash>}
-      {stats && (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-          <StatCard n={`${stats.claimsToday} · ${formatPaise(stats.claimedTodayPaise)}`} label="Claimed today" />
-          <StatCard n={`${stats.paid.count} · ${formatPaise(stats.paid.totalPaise)}`} label="Paid to painters" />
-          <StatCard n={`${stats.inProgress.count} · ${formatPaise(stats.inProgress.totalPaise)}`} label="Payment in progress" />
-          <StatCard n={`${stats.failed.count} · ${formatPaise(stats.failed.totalPaise)}`} label="Failed (painter must fix UPI)" />
-          <StatCard n={stats.stickers.INACTIVE} label="Stickers awaiting activation" />
-          <StatCard n={stats.stickers.ACTIVE} label="Stickers active / claimable" />
-          <StatCard n={stats.stickers.CLAIMED} label="Stickers claimed" />
-          <StatCard n={stats.stickers.VOID} label="Stickers cancelled" />
-          <StatCard n={stats.painters} label="Painters" />
+
+      <Panel title="Sticker barcode to automatic UPI payment" subtitle="Generate and print unique stickers, then activate each one in the Activate stickers tab before putting it inside a bucket. Painters can scan activated stickers and verify by OTP to claim the bucket-size reward to their UPI ID.">
+        <h3 className="rw-heading">Payouts</h3>
+        <div className="rw-stats">
+          <StatCard n={money(stats?.claimedTodayPaise)} label={<>Claimed today<span>{times(stats?.claimsToday, 'claim')}</span></>} />
+          <StatCard n={money(stats?.paid.totalPaise)} label={<>Paid to painters<span>{times(stats?.paid.count, 'payment')}</span></>} />
+          <StatCard n={money(stats?.inProgress.totalPaise)} label={<>Payment in progress<span>{times(stats?.inProgress.count, 'payment')}</span></>} />
+          <div className={stats && stats.failed.count > 0 ? 'rw-alert' : 'contents'}>
+            <StatCard n={money(stats?.failed.totalPaise)} label={<>Failed (painter must fix UPI)<span>{times(stats?.failed.count, 'payment')}</span></>} />
+          </div>
         </div>
-      )}
-      <div className="flex flex-wrap gap-2 mb-4">
-        {TABS.map(([k, label]) => <Button key={k} variant={tab === k ? 'blue' : 'violet'} onClick={() => setTab(k)}>{label}</Button>)}
+        <h3 className="rw-heading">Stickers and painters</h3>
+        <div className="rw-stats is-five">
+          <StatCard n={stats?.stickers.INACTIVE ?? '—'} label="Stickers awaiting activation" />
+          <StatCard n={stats?.stickers.ACTIVE ?? '—'} label="Stickers active / claimable" />
+          <StatCard n={stats?.stickers.CLAIMED ?? '—'} label="Stickers claimed" />
+          <StatCard n={stats?.stickers.VOID ?? '—'} label="Stickers cancelled" />
+          <StatCard n={stats?.painters ?? '—'} label="Painters" />
+        </div>
+      </Panel>
+
+      <div className="mfg-tabs rw-tabs no-print" role="tablist" aria-label="Painter reward sections">
+        {TABS.map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={`mfg-tab ${tab === k ? 'is-active' : ''}`} onClick={() => setTab(k)}>{label}</button>
+        ))}
       </div>
       {tab === 'claims' && <ClaimsTab onChange={loadStats} />}
       {tab === 'rates' && <RatesTab />}
@@ -52,9 +65,28 @@ export default function RewardsAdminPanel() {
       {tab === 'activate' && <ActivateStickersTab onChange={loadStats} />}
       {tab === 'stickers' && <StickersTab onChange={loadStats} />}
       {tab === 'painters' && <PaintersTab />}
-    </Panel>
+    </div>
   );
 }
+
+// ------------------------------------------------------------------ pack units
+// A rate's unit is the ending of its size string ("20L", "5KG", "12PCS"), which the server stores as is.
+// OTHER holds any size without a recognised ending, so that no existing rate is ever hidden.
+type Unit = 'L' | 'KG' | 'PCS' | 'OTHER';
+const UNITS: { key: Unit; label: string; suffix: string; example: string }[] = [
+  { key: 'L', label: 'Litres', suffix: 'L', example: '20' },
+  { key: 'KG', label: 'KG', suffix: 'KG', example: '25' },
+  { key: 'PCS', label: 'Pieces', suffix: 'PCS', example: '12' },
+  { key: 'OTHER', label: 'Other', suffix: '', example: '' },
+];
+const unitOf = (size: string): Unit => {
+  const v = size.toUpperCase().replace(/\s+/g, '');
+  if (/\d(KG|KGS)$/.test(v)) return 'KG';
+  if (/\d(PCS|PC|PIECE|PIECES)$/.test(v)) return 'PCS';
+  if (/\d(L|LTR|LITRE|LITRES|ML)$/.test(v)) return 'L';
+  return 'OTHER';
+};
+const bySize = (a: RewardRate, b: RewardRate) => a.size.localeCompare(b.size, 'en', { numeric: true });
 
 // ------------------------------------------------------------------ claims & payouts
 function ClaimsTab({ onChange }: { onChange: () => void }) {
@@ -81,30 +113,29 @@ function ClaimsTab({ onChange }: { onChange: () => void }) {
   }
 
   return (
-    <>
+    <Panel title="Claims & payouts" subtitle={<>Payments are sent automatically. You only need to act on <b>Failed</b> (wrong UPI ID — the painter can fix it, or press Retry) and on payments stuck in progress for a long time (<b>Check status</b>).</>}>
       <Flash kind="err">{error}</Flash>
-      <p className="text-sm text-ink-soft mb-3">Payments are sent automatically. You only need to act on <b>Failed</b> (wrong UPI ID — the painter can fix it, or press Retry) and on payments stuck in progress for a long time (<b>Check status</b>).</p>
-      <div className="flex gap-3 flex-wrap mb-3 items-end">
-        <Field label="Status" className="w-48"><Select value={status} onChange={(e) => setStatus(e.target.value)}><option value="ALL">All</option><option value="QUEUED">Sending</option><option value="PROCESSING">Processing</option><option value="PAID">Paid</option><option value="FAILED">Failed</option></Select></Field>
-        <Field label="Search name / mobile / UPI / claim / sticker" className="min-w-[260px] flex-1 max-w-md"><TextInput value={search} onChange={(e) => setSearch(e.target.value)} /></Field>
+      <div className="rw-form rw-form-top">
+        <Field label="Status" className="rw-narrow"><Select value={status} onChange={(e) => setStatus(e.target.value)}><option value="ALL">All</option><option value="QUEUED">Sending</option><option value="PROCESSING">Processing</option><option value="PAID">Paid</option><option value="FAILED">Failed</option></Select></Field>
+        <Field label="Search name / mobile / UPI / claim / sticker" className="rw-wide"><TextInput value={search} onChange={(e) => setSearch(e.target.value)} /></Field>
         <Button variant="violet" onClick={load}>Refresh</Button>
       </div>
       <Table columns={['Claim', 'Painter', 'UPI ID', 'Bucket', 'Reward', 'Status', 'When', '']} isEmpty={rows.length === 0} emptyLabel="No claims yet.">
         {rows.map((c) => (
-          <tr key={c.id} className="border-b border-line align-top">
-            <td className="py-2 px-2.5"><div className="mono text-xs">{c.id}</div><div className="mono text-[11px] text-ink-soft">{c.barcodeSerial}</div></td>
-            <td className="py-2 px-2.5"><div className="font-semibold">{c.painterName}</div><div className="mono text-[11px] text-ink-soft">{c.mobile} · {c.city}</div></td>
-            <td className="py-2 px-2.5 mono">{c.upiId}</td>
-            <td className="py-2 px-2.5">{c.size}</td>
-            <td className="py-2 px-2.5 font-semibold">{formatPaise(c.amountPaise)}</td>
-            <td className="py-2 px-2.5">
+          <tr key={c.id}>
+            <td data-label="Claim"><div><div className="mono text-xs">{c.id}</div><div className="mono text-[11px] text-ink-soft">{c.barcodeSerial}</div></div></td>
+            <td data-label="Painter"><div><div className="font-semibold">{c.painterName}</div><div className="mono text-[11px] text-ink-soft">{c.mobile} · {c.city}</div></div></td>
+            <td data-label="UPI ID" className="mono">{c.upiId}</td>
+            <td data-label="Bucket">{c.size}</td>
+            <td data-label="Reward" className="font-semibold whitespace-nowrap">{formatPaise(c.amountPaise)}</td>
+            <td data-label="Status"><div>
               <StatusPill status={c.status} />
               {c.status === 'FAILED' && c.failureReason && <div className="text-[11px] text-red max-w-[220px]">{c.failureReason}</div>}
               {c.status === 'PAID' && c.utr && <div className="mono text-[11px] text-ink-soft">UTR {c.utr}</div>}
               {c.needsReview && <div className="text-[11px] text-red">Gateway unreachable — retry</div>}
-            </td>
-            <td className="py-2 px-2.5 text-xs">{fmt(c.createdAt)}</td>
-            <td className="py-2 px-2.5 whitespace-nowrap">
+            </div></td>
+            <td data-label="When" className="text-xs">{fmt(c.createdAt)}</td>
+            <td className="rw-actions">
               {(c.status === 'FAILED' || (c.status === 'QUEUED' && c.needsReview)) && <LinkButton type="button" disabled={busyId === c.id} onClick={() => act(c.id, api.retryRewardClaim)}>Retry</LinkButton>}
               {c.status === 'PROCESSING' && <LinkButton type="button" disabled={busyId === c.id} onClick={() => act(c.id, api.checkRewardClaim)}>Check status</LinkButton>}
             </td>
@@ -112,7 +143,7 @@ function ClaimsTab({ onChange }: { onChange: () => void }) {
         ))}
       </Table>
       <Pagination page={page} hasNext={hasNext} onPage={setPage} />
-    </>
+    </Panel>
   );
 }
 
@@ -120,7 +151,8 @@ function ClaimsTab({ onChange }: { onChange: () => void }) {
 function RatesTab() {
   const [rates, setRates] = useState<RewardRate[]>([]);
   const [edit, setEdit] = useState<Record<string, string>>({});
-  const [size, setSize] = useState('');
+  const [unit, setUnit] = useState<Unit>('L');
+  const [quantity, setQuantity] = useState('');
   const [amount, setAmount] = useState('');
   const [error, setError] = useState('');
   const [ok, setOk] = useState('');
@@ -132,41 +164,59 @@ function RatesTab() {
     setError(''); setOk('');
     try { await api.setRewardRate({ size: sz, amountRupees: Number(rupees), active }); setOk(`Saved ${sz}.`); setEdit((e) => { const n = { ...e }; delete n[sz]; return n; }); load(); } catch (e) { setError(errMsg(e)); }
   }
+  const current = UNITS.find((u) => u.key === unit)!;
+  const shown = rates.filter((r) => unitOf(r.size) === unit).sort(bySize);
+  const countFor = (u: Unit) => rates.filter((r) => unitOf(r.size) === u).length;
+  const validQuantity = Number(quantity) > 0;
+
   async function add(e: FormEvent) {
     e.preventDefault();
-    await save(size.trim(), amount);
-    setSize(''); setAmount('');
+    if (!validQuantity) return;
+    await save(`${Number(quantity)}${current.suffix}`, amount);
+    setQuantity(''); setAmount('');
+  }
+  function pickUnit(u: Unit) {
+    setUnit(u); setQuantity(''); setAmount(''); setError(''); setOk('');
   }
   const known = new Set(rates.map((r) => r.size));
-  const suggestions = SIZE_OPTIONS.filter((s) => !known.has(s.toUpperCase()));
+  const suggestions = SIZE_OPTIONS.filter((s) => unitOf(s) === unit && !known.has(s.toUpperCase()));
 
   return (
-    <>
+    <Panel title="Reward rates" subtitle="How much a painter earns for ONE pack of each size, set separately for litres, KG and pieces. It is a fixed amount per sticker, not multiplied by the quantity. The rate is read at the moment the painter claims, so a change applies to stickers not yet claimed.">
       <Flash kind="err">{error}</Flash>
       <Flash kind="ok">{ok}</Flash>
-      <p className="text-sm text-ink-soft mb-3">How much a painter earns for ONE bucket of each size. The rate is read at the moment the painter claims, so a change applies to stickers not yet claimed.</p>
-      <Table columns={['Bucket size', 'Reward (₹)', 'Active', '']} isEmpty={rates.length === 0} emptyLabel="No rates yet. Add one below — stickers can only be made for sizes that have a rate.">
-        {rates.map((r) => {
+      <div className="mfg-tabs rw-switch" role="group" aria-label="Rate unit">
+        {UNITS.filter((u) => u.key !== 'OTHER' || countFor('OTHER') > 0).map((u) => (
+          <button key={u.key} type="button" aria-pressed={unit === u.key} onClick={() => pickUnit(u.key)} className={`mfg-tab ${unit === u.key ? 'is-active' : ''}`}>{u.label} ({countFor(u.key)})</button>
+        ))}
+      </div>
+      <Table columns={['Pack size', 'Reward (₹)', 'Active', '']} isEmpty={shown.length === 0} emptyLabel={`No ${unit === 'L' ? 'litre' : unit === 'PCS' ? 'piece' : current.label} rates yet. Add one below — stickers can only be made for sizes that have a rate.`}>
+        {shown.map((r) => {
           const val = edit[r.size] ?? String(r.amountPaise / 100);
           return (
-            <tr key={r.size} className="border-b border-line">
-              <td className="py-2 px-2.5 font-semibold">{r.size}</td>
-              <td className="py-2 px-2.5 w-40"><TextInput inputMode="decimal" value={val} onChange={(e) => setEdit({ ...edit, [r.size]: e.target.value.replace(/[^\d.]/g, '') })} /></td>
-              <td className="py-2 px-2.5"><StatusPill status={r.active ? 'ACTIVE' : 'PAUSED'} /></td>
-              <td className="py-2 px-2.5 whitespace-nowrap">
-                <LinkButton type="button" disabled={!Number(val)} onClick={() => save(r.size, val, r.active)}>Save</LinkButton> · <LinkButton type="button" onClick={() => save(r.size, String(r.amountPaise / 100), !r.active)}>{r.active ? 'Pause' : 'Activate'}</LinkButton>
-              </td>
+            <tr key={r.size}>
+              <td data-label="Pack size" className="font-semibold">{r.size}</td>
+              <td data-label="Reward (₹)" className="w-44"><TextInput aria-label={`Reward in rupees for ${r.size}`} inputMode="decimal" value={val} onChange={(e) => setEdit({ ...edit, [r.size]: e.target.value.replace(/[^\d.]/g, '') })} /></td>
+              <td data-label="Active"><div><StatusPill status={r.active ? 'ACTIVE' : 'PAUSED'} /></div></td>
+              <td className="rw-actions"><div className="rw-row">
+                <LinkButton type="button" disabled={!Number(val)} onClick={() => save(r.size, val, r.active)}>Save</LinkButton><LinkButton type="button" onClick={() => save(r.size, String(r.amountPaise / 100), !r.active)}>{r.active ? 'Pause' : 'Activate'}</LinkButton>
+              </div></td>
             </tr>
           );
         })}
       </Table>
-      <form onSubmit={add} className="flex flex-wrap gap-3 items-end mt-5">
-        <Field label="Bucket size (e.g. 20L)" className="w-44"><TextInput value={size} onChange={(e) => setSize(e.target.value)} required /></Field>
-        <Field label="Reward (₹)" className="w-40"><TextInput inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} required /></Field>
-        <Button type="submit" variant="green" disabled={!size.trim() || !Number(amount)}>Add / update rate</Button>
-        {suggestions.length > 0 && <div className="text-xs text-ink-soft">Quick add: {suggestions.map((s) => <LinkButton key={s} type="button" onClick={() => setSize(s)}>{s}</LinkButton>).reduce<React.ReactNode[]>((a, el, i) => (i ? [...a, ' · ', el] : [el]), [])}</div>}
-      </form>
-    </>
+      {current.suffix && (
+        <>
+          <h3 className="rw-heading rw-divided">Add or update a {unit === 'L' ? 'litre' : unit === 'PCS' ? 'piece' : 'KG'} rate</h3>
+          <form onSubmit={add} className="rw-form">
+            <Field label={`${unit === 'PCS' ? 'Number of pieces' : `Pack size in ${unit === 'KG' ? 'KG' : 'litres'}`} (e.g. ${current.example})`} className="rw-narrow"><TextInput inputMode={unit === 'PCS' ? 'numeric' : 'decimal'} value={quantity} onChange={(e) => setQuantity(e.target.value.replace(unit === 'PCS' ? /\D/g : /[^\d.]/g, ''))} required /></Field>
+            <Field label="Reward (₹)" className="rw-narrow"><TextInput inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} required /></Field>
+            <Button type="submit" variant="green" disabled={!validQuantity || !Number(amount)}>Add / update rate</Button>
+            {suggestions.length > 0 && <div className="rw-row rw-quick text-xs text-ink-soft">Quick add: {suggestions.map((s) => <LinkButton key={s} type="button" onClick={() => setQuantity(String(parseFloat(s)))}>{s}</LinkButton>)}</div>}
+          </form>
+        </>
+      )}
+    </Panel>
   );
 }
 
@@ -190,38 +240,40 @@ function GenerateTab({ onChange }: { onChange: () => void }) {
   const rate = rates.find((r) => r.size === size);
 
   return (
-    <>
+    <Panel title="Generate & print stickers" subtitle={<>Each sticker carries a unique secret QR (works once) and starts inactive. The code is shown <b>only once</b> — print immediately, then activate each sticker before putting it inside a bucket. Sticker URL: <span className="mono break-all">{publicBaseUrl()}/r/…</span></>}>
       <Flash kind="err">{error}</Flash>
       {isLocalUrl() && <Flash kind="err">Stickers will point to {publicBaseUrl()} — that only works on this computer! Set VITE_PUBLIC_URL to your real website address before printing.</Flash>}
-      <p className="text-sm text-ink-soft mb-3">Each sticker carries a unique secret QR (works once) and starts inactive. The code is shown <b>only once</b> — print immediately, then activate each sticker before putting it inside a bucket. Sticker URL: <span className="mono">{publicBaseUrl()}/r/…</span></p>
       {rates.length === 0 ? (
         <p className="text-sm">First add a reward rate in the <b>Reward rates</b> tab.</p>
       ) : (
-        <div className="flex flex-wrap gap-4 items-end mb-4">
-          <Field label="Bucket size" className="w-40"><Select value={size} onChange={(e) => setSize(e.target.value)}>{rates.map((r) => <option key={r.size} value={r.size}>{r.size} — {formatPaise(r.amountPaise)}</option>)}</Select></Field>
-          <Field label="How many stickers? (max 1000)" className="w-52"><TextInput inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, ''))} /></Field>
-          <Field label="Run name (optional)" className="min-w-[220px]"><TextInput placeholder="e.g. Nov-2026 run 1" value={label} onChange={(e) => setLabel(e.target.value)} /></Field>
+        <div className="rw-form">
+          <Field label="Pack size" className="rw-narrow"><Select value={size} onChange={(e) => setSize(e.target.value)}>{UNITS.map((u) => {
+            const options = rates.filter((r) => unitOf(r.size) === u.key).sort(bySize);
+            return options.length > 0 && <optgroup key={u.key} label={u.label}>{options.map((r) => <option key={r.size} value={r.size}>{r.size} — {formatPaise(r.amountPaise)}</option>)}</optgroup>;
+          })}</Select></Field>
+          <Field label="How many stickers? (max 1000)" className="rw-narrow"><TextInput inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, ''))} /></Field>
+          <Field label="Run name (optional)" className="rw-wide"><TextInput placeholder="e.g. Nov-2026 run 1" value={label} onChange={(e) => setLabel(e.target.value)} /></Field>
           <Button variant="green" disabled={busy || !size || !Number(count) || Number(count) > 1000} onClick={generate}>{busy ? 'Generating…' : 'Generate stickers'}</Button>
         </div>
       )}
-      {rate && <p className="text-xs text-ink-soft mb-3">Painters will receive {formatPaise(rate.amountPaise)} for each {size} sticker.</p>}
+      {rate && <p className="text-xs text-ink-soft mt-3">Painters will receive {formatPaise(rate.amountPaise)} for each {size} sticker.</p>}
       {fresh && (
-        <div className="p-4 rounded-lg border border-green bg-white">
+        <div className="mt-5 p-4 rounded-lg border border-green bg-white">
           <div className="font-semibold text-green">{fresh.generated} stickers ready — {fresh.size} · {formatPaise(fresh.amountPaise)} each ({fresh.label})</div>
           <div className="text-xs text-ink-soft mb-3">Serials {fresh.codes[0].serial} → {fresh.codes[fresh.codes.length - 1].serial}. These codes will not be shown again after you leave this page.</div>
-          <div className="flex gap-6 flex-wrap items-start">
-            <div>
+          <div className="rw-print">
+            <div className="rw-preview">
               <style>{STICKER_CSS}</style>
               <div className="border border-dashed border-line inline-block" style={{ width: `${pageSizeMm(paper)[0]}mm`, height: '50mm', margin: '0mm' }} dangerouslySetInnerHTML={{ __html: stickerRowPreview(fresh.codes, paper) }} />
               <div className="text-[11px] text-ink-soft mt-1">Preview of the first roll row (each sticker 50 × 50 mm, {paper.columns} across)</div>
             </div>
-            <div className="grid gap-3 max-w-sm">
+            <div className="grid gap-3 max-w-md min-w-0 content-start">
               <div className="flex flex-col gap-2">
                 <span className="text-xs text-ink-soft">Stickers across roll</span>
-                <div className="flex gap-2" role="group" aria-label="Stickers across roll">
+                <div className="mfg-tabs rw-switch" role="group" aria-label="Stickers across roll">
                   {([1, 2] as const).map((n) => (
                     <button key={n} type="button" aria-pressed={paper.columns === n} onClick={() => setPaper({ ...paper, columns: n })}
-                      className={`rounded-md border px-3 py-2 text-xs font-semibold ${paper.columns === n ? 'border-teal bg-teal-soft text-teal' : 'border-line bg-white text-ink-soft'}`}>{n} across</button>
+                      className={`mfg-tab ${paper.columns === n ? 'is-active' : ''}`}>{n} across</button>
                   ))}
                 </div>
                 {paper.columns === 2 && (
@@ -238,7 +290,7 @@ function GenerateTab({ onChange }: { onChange: () => void }) {
           </div>
         </div>
       )}
-    </>
+    </Panel>
   );
 }
 
@@ -325,22 +377,23 @@ function ActivateStickersTab({ onChange }: { onChange: () => void }) {
   }, [activate]);
 
   return (
+    <>
     <Panel title="Activate printed reward stickers" subtitle="New reward stickers cannot be claimed until an admin scans them here. Use a barcode scanner gun or your device camera, then put activated stickers inside paint buckets.">
       <Flash kind="err">{error}</Flash>
       <Flash kind="ok">{ok}</Flash>
-      <div className="flex gap-2 my-4">
-        <button type="button" onClick={() => setMode('manual')} className={`text-xs font-semibold px-3 py-1.5 rounded-md ${mode === 'manual' ? 'bg-blue text-white' : 'border border-line text-ink-soft'}`}>
+      <div className="mfg-tabs rw-switch" role="group" aria-label="How to scan">
+        <button type="button" aria-pressed={mode === 'manual'} onClick={() => setMode('manual')} className={`mfg-tab ${mode === 'manual' ? 'is-active' : ''}`}>
           Type / Barcode Scanner Gun
         </button>
-        <button type="button" onClick={() => setMode('camera')} className={`text-xs font-semibold px-3 py-1.5 rounded-md ${mode === 'camera' ? 'bg-blue text-white' : 'border border-line text-ink-soft'}`}>
+        <button type="button" aria-pressed={mode === 'camera'} onClick={() => setMode('camera')} className={`mfg-tab ${mode === 'camera' ? 'is-active' : ''}`}>
           Scan with device camera
         </button>
       </div>
       {mode === 'manual' ? (
         <>
           <p className="text-xs text-ink-soft mb-3">Type the sticker code or scan its QR with a USB/Bluetooth scanner. A full sticker link or the code itself is accepted; press Enter to activate. The field stays focused for the next sticker.</p>
-          <form onSubmit={handleManualSubmit} className="flex gap-3 items-end">
-            <Field label="Scan or type reward sticker QR" className="flex-1">
+          <form onSubmit={handleManualSubmit} className="rw-form">
+            <Field label="Scan or type reward sticker QR" className="rw-wide">
               <TextInput ref={inputRef} value={scanValue} onChange={(e) => setScanValue(e.target.value)} placeholder="Scan sticker QR or enter its code" autoFocus />
             </Field>
             <Button type="submit" variant="green">{busy ? 'Activating…' : 'Activate sticker'}</Button>
@@ -352,23 +405,23 @@ function ActivateStickersTab({ onChange }: { onChange: () => void }) {
           <QrScanner active={mode === 'camera'} onScan={handleCameraScan} />
         </div>
       )}
-      <div className="mt-6">
-        <h3 className="text-base font-semibold mb-3">Activated stickers</h3>
+    </Panel>
+    <Panel title="Activated stickers">
         <Flash kind="err">{activeListError}</Flash>
         <Table columns={['Sticker', 'Bucket size', 'Run', 'Status', 'Activated']} isEmpty={activeRows.length === 0} emptyLabel={activeLoading ? 'Loading activated stickers…' : 'No active stickers yet.'}>
           {activeRows.map((sticker) => (
-            <tr key={sticker.serial} className="border-b border-line">
-              <td className="py-2 px-2.5 mono">{sticker.serial}</td>
-              <td className="py-2 px-2.5">{sticker.size}</td>
-              <td className="py-2 px-2.5">{sticker.batchLabel || '—'}</td>
-              <td className="py-2 px-2.5"><StatusPill status={sticker.status} /></td>
-              <td className="py-2 px-2.5 text-xs">{fmt(sticker.updatedAt)}</td>
+            <tr key={sticker.serial}>
+              <td data-label="Sticker" className="mono">{sticker.serial}</td>
+              <td data-label="Bucket size">{sticker.size}</td>
+              <td data-label="Run">{sticker.batchLabel || '—'}</td>
+              <td data-label="Status"><div><StatusPill status={sticker.status} /></div></td>
+              <td data-label="Activated" className="text-xs">{fmt(sticker.updatedAt)}</td>
             </tr>
           ))}
         </Table>
         <Pagination page={activePage} hasNext={activeHasNext} onPage={setActivePage} />
-      </div>
     </Panel>
+    </>
   );
 }
 
@@ -387,30 +440,31 @@ function StickersTab({ onChange }: { onChange: () => void }) {
     try { await api.voidBarcode(serial.trim().toUpperCase(), reason.trim()); setOk(`${serial.toUpperCase()} cancelled.`); setSerial(''); setReason(''); load(); onChange(); } catch (err) { setError(errMsg(err)); }
   }
   return (
-    <>
+    <Panel title="Printed stickers" subtitle="Every print run and where its stickers are now.">
       <Flash kind="err">{error}</Flash>
       <Flash kind="ok">{ok}</Flash>
       <Table columns={['Run', 'Size', 'Serials', 'Printed', 'Not activated', 'Ready to claim', 'Claimed', 'Cancelled', 'Created']} isEmpty={runs.length === 0} emptyLabel="No stickers printed yet.">
         {runs.map((r) => (
-          <tr key={`${r.batchLabel}|${r.size}`} className="border-b border-line">
-            <td className="py-2 px-2.5 font-semibold">{r.batchLabel || '—'}</td>
-            <td className="py-2 px-2.5">{r.size}</td>
-            <td className="py-2 px-2.5 mono text-xs">{r.firstSerial} → {r.lastSerial}</td>
-            <td className="py-2 px-2.5">{r.total}</td>
-            <td className="py-2 px-2.5">{r.INACTIVE}</td>
-            <td className="py-2 px-2.5">{r.ACTIVE}</td>
-            <td className="py-2 px-2.5">{r.CLAIMED}</td>
-            <td className="py-2 px-2.5">{r.VOID}</td>
-            <td className="py-2 px-2.5 text-xs">{fmt(r.createdAt)}</td>
+          <tr key={`${r.batchLabel}|${r.size}`}>
+            <td data-label="Run" className="font-semibold">{r.batchLabel || '—'}</td>
+            <td data-label="Size">{r.size}</td>
+            <td data-label="Serials" className="mono text-xs">{r.firstSerial} → {r.lastSerial}</td>
+            <td data-label="Printed">{r.total}</td>
+            <td data-label="Not activated">{r.INACTIVE}</td>
+            <td data-label="Ready to claim">{r.ACTIVE}</td>
+            <td data-label="Claimed">{r.CLAIMED}</td>
+            <td data-label="Cancelled">{r.VOID}</td>
+            <td data-label="Created" className="text-xs">{fmt(r.createdAt)}</td>
           </tr>
         ))}
       </Table>
-      <form onSubmit={cancel} className="flex flex-wrap gap-3 items-end mt-5">
-        <Field label="Cancel an unused sticker — serial" className="w-52"><TextInput placeholder="RB-000123" value={serial} onChange={(e) => setSerial(e.target.value)} required /></Field>
-        <Field label="Reason" className="min-w-[240px]"><TextInput placeholder="lost / damaged / wrong sheet" value={reason} onChange={(e) => setReason(e.target.value)} required /></Field>
+      <h3 className="rw-heading rw-divided">Cancel an unused sticker</h3>
+      <form onSubmit={cancel} className="rw-form">
+        <Field label="Cancel an unused sticker — serial" className="rw-narrow"><TextInput placeholder="RB-000123" value={serial} onChange={(e) => setSerial(e.target.value)} required /></Field>
+        <Field label="Reason" className="rw-wide"><TextInput placeholder="lost / damaged / wrong sheet" value={reason} onChange={(e) => setReason(e.target.value)} required /></Field>
         <Button type="submit" variant="ochre" disabled={!serial.trim() || reason.trim().length < 3}>Cancel sticker</Button>
       </form>
-    </>
+    </Panel>
   );
 }
 
@@ -432,26 +486,26 @@ function PaintersTab() {
     try { await api.setPainterStatus(p.id, status); load(); } catch (err) { setError(errMsg(err)); }
   }
   return (
-    <>
+    <Panel title="Painters" subtitle="Everyone who has claimed or verified, with their payout details. Blocked painters cannot claim rewards.">
       <Flash kind="err">{error}</Flash>
-      <Field label="Search ID / name / mobile / city / UPI" className="max-w-md mb-3"><TextInput value={search} onChange={(e) => setSearch(e.target.value)} /></Field>
+      <Field label="Search ID / name / mobile / city / UPI" className="max-w-md mb-4"><TextInput value={search} onChange={(e) => setSearch(e.target.value)} /></Field>
       <Table columns={['Painter', 'Mobile', 'UPI ID', 'Claims', 'Paid', 'Last claim', 'Status', '']} isEmpty={rows.length === 0} emptyLabel="No painters yet.">
         {rows.map((p) => (
-          <tr key={p.id} className="border-b border-line">
-            <td className="py-2 px-2.5"><div className="font-semibold">{p.name}</div><div className="mono text-[11px] text-ink-soft">{p.id} · {p.city}</div></td>
-            <td className="py-2 px-2.5 mono">{p.mobile}</td>
-            <td className="py-2 px-2.5 mono">{p.upiId || '—'}</td>
-            <td className="py-2 px-2.5">{p.claims}</td>
-            <td className="py-2 px-2.5">{formatPaise(p.paidPaise)}</td>
-            <td className="py-2 px-2.5 text-xs">{fmt(p.lastClaimAt)}</td>
-            <td className="py-2 px-2.5"><StatusPill status={p.status} /></td>
-            <td className="py-2 px-2.5 whitespace-nowrap">
+          <tr key={p.id}>
+            <td data-label="Painter"><div><div className="font-semibold">{p.name}</div><div className="mono text-[11px] text-ink-soft">{p.id} · {p.city}</div></div></td>
+            <td data-label="Mobile" className="mono">{p.mobile}</td>
+            <td data-label="UPI ID" className="mono">{p.upiId || '—'}</td>
+            <td data-label="Claims">{p.claims}</td>
+            <td data-label="Paid" className="whitespace-nowrap">{formatPaise(p.paidPaise)}</td>
+            <td data-label="Last claim" className="text-xs">{fmt(p.lastClaimAt)}</td>
+            <td data-label="Status"><div><StatusPill status={p.status} /></div></td>
+            <td className="rw-actions">
               {p.status === 'BLOCKED' ? <LinkButton type="button" onClick={() => setStatus(p, 'ACTIVE')}>Unblock</LinkButton> : <LinkButton type="button" onClick={() => window.confirm(`Block ${p.name}? They will not be able to claim any more rewards.`) && setStatus(p, 'BLOCKED')}>Block</LinkButton>}
             </td>
           </tr>
         ))}
       </Table>
       <Pagination page={page} hasNext={hasNext} onPage={setPage} />
-    </>
+    </Panel>
   );
 }
