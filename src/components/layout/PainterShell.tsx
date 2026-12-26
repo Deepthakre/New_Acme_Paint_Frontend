@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { IconQrCode, IconX, IconUsers, IconLogOut } from '../ui/Icons';
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
-}
+import {
+  clearDeferredInstallPrompt,
+  subscribeToInstallPrompt,
+  type BeforeInstallPromptEvent,
+} from '../../lib/pwaInstallPrompt';
 
 type InstallHelp = 'ios' | 'browser' | null;
 
@@ -166,10 +166,6 @@ function PwaInstallButton() {
 
   useEffect(() => {
     const standaloneQuery = window.matchMedia('(display-mode: standalone)');
-    const handleBeforeInstallPrompt = (event: Event) => {
-      event.preventDefault();
-      setPromptEvent(event as BeforeInstallPromptEvent);
-    };
     const handleAppInstalled = () => {
       setInstalled(true);
       setPromptEvent(null);
@@ -180,11 +176,11 @@ function PwaInstallButton() {
 
     setIsIos(isIosDevice());
     setInstalled(isStandaloneApp());
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    const unsubscribeFromInstallPrompt = subscribeToInstallPrompt(setPromptEvent);
     window.addEventListener('appinstalled', handleAppInstalled);
     standaloneQuery.addEventListener('change', handleDisplayModeChange);
     return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      unsubscribeFromInstallPrompt();
       window.removeEventListener('appinstalled', handleAppInstalled);
       standaloneQuery.removeEventListener('change', handleDisplayModeChange);
     };
@@ -203,11 +199,11 @@ function PwaInstallButton() {
     try {
       await promptEvent.prompt();
       const choice = await promptEvent.userChoice;
-      setPromptEvent(null);
+      clearDeferredInstallPrompt(promptEvent);
       if (choice.outcome === 'accepted') setInstalled(true);
     } catch (error) {
       console.error('Could not open the AcmePaint Rewards install prompt.', error);
-      setPromptEvent(null);
+      clearDeferredInstallPrompt(promptEvent);
       setHelp('browser');
     }
   }
