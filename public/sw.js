@@ -1,5 +1,18 @@
-const CACHE_NAME = 'acmepaint-painter-rewards-v3';
-const APP_SHELL = ['/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
+const CACHE_NAME = 'acmepaint-painter-rewards-v4';
+const APP_SHELL = [
+  '/index.html',
+  '/manifest.webmanifest',
+  '/branding/acme-logo.jpeg',
+  '/icons/favicon-32.png',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/apple-touch-icon.png',
+  '/icons/splash/apple-splash-750x1334.png',
+  '/icons/splash/apple-splash-1170x2532.png',
+  '/icons/splash/apple-splash-1179x2556.png',
+  '/icons/splash/apple-splash-1290x2796.png',
+  '/icons/splash/apple-splash-2048x2732.png',
+];
 
 async function getRewardAppAssets() {
   const response = await fetch('/vite-manifest.json');

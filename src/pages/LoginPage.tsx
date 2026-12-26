@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactElement } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ROLE_LABELS, ROLE_HOME } from '../lib/constants';
-import { IconDroplet, IconEye, IconEyeOff } from '../components/ui/Icons';
+import { IconEye, IconEyeOff } from '../components/ui/Icons';
 import skavopLogo from '../../assets/skavop-logo.png';
 import type { Role } from '../types';
 import { useToast } from '../context/ToastContext';
@@ -84,9 +84,9 @@ export default function LoginPage() {
 
         <div className="login-visual-content">
           <div className="login-brand-row">
-            <div className="login-brand-mark"><IconDroplet className="w-6 h-6" strokeWidth={2} /></div>
+            <div className="login-brand-mark"><img src="/branding/acme-logo.jpeg" alt="" /></div>
             <div>
-              <div className="login-brand-name">Acme<span>Paint(Version print application 27* new  tesdrtggacme application)</span></div>
+              <div className="login-brand-name">Acme<span>Paint</span></div>
               <div className="login-brand-sub">Manufacturing Excellence</div>
             </div>
           </div>
@@ -118,7 +118,7 @@ export default function LoginPage() {
 
       <section className="login-form-panel">
         <div className="login-mobile-brand">
-          <div className="login-brand-mark"><IconDroplet className="w-5 h-5" strokeWidth={2} /></div>
+          <div className="login-brand-mark"><img src="/branding/acme-logo.jpeg" alt="" /></div>
           <div>
             <div className="login-brand-name">Acme<span>Paint</span></div>
             <div className="login-brand-sub">Manufacturing Excellence</div>

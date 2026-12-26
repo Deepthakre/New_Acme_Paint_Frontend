@@ -3,6 +3,7 @@ import PageShell from '../../components/layout/PageShell';
 import { Panel, Table, Flash } from '../../components/ui/Misc';
 import { Field, Select, NumberInput, TextInput } from '../../components/ui/Field';
 import Button from '../../components/ui/Button';
+import Pagination from '../../components/ui/Pagination';
 import StatusPill from '../../components/ui/StatusPill';
 import { useAuth } from '../../context/AuthContext';
 import * as api from '../../lib/apiClient';
@@ -43,6 +44,7 @@ export default function WarehousePage() {
 
 type DispatchMode = 'qty' | 'scan';
 type StatusFilter = 'all' | 'dispatched' | 'undispatched';
+const DISPATCH_OVERVIEW_PAGE_SIZE = 10;
 
 const STATUS_LABEL: Record<DispatchOverviewRow['dispatchStatus'], { text: string; pill: string }> = {
   FULLY_DISPATCHED: { text: 'Fully Dispatched', pill: 'OK' },
@@ -63,10 +65,14 @@ function DispatchPanel() {
   const [error, setError] = useState('');
   const [overview, setOverview] = useState<DispatchOverviewRow[]>([]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [overviewPage, setOverviewPage] = useState(1);
   const scanInputRef = useRef<HTMLInputElement>(null);
 
   function loadOverview() {
-    api.getDispatchOverview().then(setOverview);
+    api.getDispatchOverview().then((rows) => {
+      setOverview(rows);
+      setOverviewPage(1);
+    });
   }
 
   useEffect(() => {
@@ -131,6 +137,11 @@ function DispatchPanel() {
     if (statusFilter === 'undispatched') return row.dispatched === 0;
     return true;
   });
+  const visibleOverview = filteredOverview.slice(
+    (overviewPage - 1) * DISPATCH_OVERVIEW_PAGE_SIZE,
+    overviewPage * DISPATCH_OVERVIEW_PAGE_SIZE
+  );
+  const hasNextOverviewPage = overviewPage * DISPATCH_OVERVIEW_PAGE_SIZE < filteredOverview.length;
 
   return (
     <Panel title="Dispatch to Dealer">
@@ -218,7 +229,10 @@ function DispatchPanel() {
             ).map(([key, label]) => (
               <button
                 key={key}
-                onClick={() => setStatusFilter(key)}
+                onClick={() => {
+                  setStatusFilter(key);
+                  setOverviewPage(1);
+                }}
                 className={`text-xs font-semibold px-3 py-1.5 rounded-md ${
                   statusFilter === key ? 'bg-blue text-white' : 'border border-line text-ink-soft'
                 }`}
@@ -234,7 +248,7 @@ function DispatchPanel() {
           isEmpty={filteredOverview.length === 0}
           emptyLabel="No batches match this filter."
         >
-          {filteredOverview.map((row) => (
+          {visibleOverview.map((row) => (
             <tr key={row.batchId} className="border-b border-line">
               <td className="py-2 px-2.5 mono">{row.batchId}</td>
               <td className="py-2 px-2.5">{row.product}</td>
@@ -251,6 +265,13 @@ function DispatchPanel() {
             </tr>
           ))}
         </Table>
+        {(overviewPage > 1 || hasNextOverviewPage) && (
+          <Pagination
+            page={overviewPage}
+            hasNext={hasNextOverviewPage}
+            onPage={setOverviewPage}
+          />
+        )}
       </div>
     </Panel>
   );

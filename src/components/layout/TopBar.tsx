@@ -4,12 +4,12 @@ import { useAuth } from '../../context/AuthContext';
 import { ROLE_TABS, ROLE_LABELS, TAB_META } from '../../lib/constants';
 import {
   IconFactory, IconWarehouse, IconStorefront, IconGauge,
-  IconBoxes, IconClipboardList, IconUsers, IconLogOut, IconDroplet, IconX,IconQrCode,
+  IconBoxes, IconClipboardList, IconUsers, IconLogOut, IconX,IconQrCode,
 } from '../ui/Icons';
 
 const TAB_ICONS: Record<string, (props: { className?: string }) => ReactNode> = {
   mfg: IconFactory, wh: IconWarehouse, crm: IconStorefront,
-  dash: IconGauge, acc: IconBoxes, portal: IconClipboardList, sales: IconUsers,
+  dash: IconGauge, log: IconClipboardList, 'dealer-history': IconStorefront, acc: IconBoxes, portal: IconClipboardList, sales: IconUsers,
   rewards: IconQrCode,
 };
 
@@ -59,7 +59,7 @@ export default function TopBar() {
     <>
       <aside className={`app-sidebar no-print ${open ? 'mobile-open' : ''}`}>
         <div className="sidebar-brand">
-          <div className="brand-mark"><IconDroplet className="w-5 h-5" strokeWidth={2.2} /></div>
+          <div className="brand-mark"><img src="/branding/acme-logo.jpeg" alt="" /></div>
           <div>
             <div className="brand-name">Acme<span>Paint</span></div>
             <div className="brand-sub">MANUFACTURING OS</div>
@@ -105,7 +105,7 @@ export default function TopBar() {
           <span /><span /><span />
         </button>
         <div className="mobile-title">
-          <div className="brand-mark small"><IconDroplet className="w-4 h-4" /></div>
+          <div className="brand-mark small"><img src="/branding/acme-logo.jpeg" alt="" /></div>
           <div>
             <div className="brand-name">Acme<span>Paint</span></div>
             <div className="mobile-page">{current?.label || 'Workspace'}</div>

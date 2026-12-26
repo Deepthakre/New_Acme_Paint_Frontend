@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Panel, Table, Flash, StatCard } from '../../components/ui/Misc';
 import { Field, TextInput, Select } from '../../components/ui/Field';
 import Button, { LinkButton } from '../../components/ui/Button';
+import Pagination from '../../components/ui/Pagination';
 import StatusPill from '../../components/ui/StatusPill';
 import QrScanner from '../../components/ui/QrScanner';
 import * as api from '../../lib/apiClient';
@@ -52,17 +53,6 @@ export default function RewardsAdminPanel() {
       {tab === 'stickers' && <StickersTab onChange={loadStats} />}
       {tab === 'painters' && <PaintersTab />}
     </Panel>
-  );
-}
-
-// ------------------------------------------------------------------ pager
-function Pager({ page, hasNext, onPage }: { page: number; hasNext: boolean; onPage: (p: number) => void }) {
-  return (
-    <div className="flex gap-3 items-center mt-3 text-sm">
-      <Button variant="violet" disabled={page <= 1} onClick={() => onPage(page - 1)}>← Prev</Button>
-      <span className="text-ink-soft">Page {page}</span>
-      <Button variant="violet" disabled={!hasNext} onClick={() => onPage(page + 1)}>Next →</Button>
-    </div>
   );
 }
 
@@ -121,7 +111,7 @@ function ClaimsTab({ onChange }: { onChange: () => void }) {
           </tr>
         ))}
       </Table>
-      <Pager page={page} hasNext={hasNext} onPage={setPage} />
+      <Pagination page={page} hasNext={hasNext} onPage={setPage} />
     </>
   );
 }
@@ -376,7 +366,7 @@ function ActivateStickersTab({ onChange }: { onChange: () => void }) {
             </tr>
           ))}
         </Table>
-        <Pager page={activePage} hasNext={activeHasNext} onPage={setActivePage} />
+        <Pagination page={activePage} hasNext={activeHasNext} onPage={setActivePage} />
       </div>
     </Panel>
   );
@@ -461,7 +451,7 @@ function PaintersTab() {
           </tr>
         ))}
       </Table>
-      <Pager page={page} hasNext={hasNext} onPage={setPage} />
+      <Pagination page={page} hasNext={hasNext} onPage={setPage} />
     </>
   );
 }

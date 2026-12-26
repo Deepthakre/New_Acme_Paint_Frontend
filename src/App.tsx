@@ -17,6 +17,8 @@ const ManufacturingPage = lazy(
 const WarehousePage = lazy(() => import("./pages/warehouse/WarehousePage"));
 const DealerSalePage = lazy(() => import("./pages/crm/DealerSalePage"));
 const DashboardPage = lazy(() => import("./pages/dashboard/DashboardPage"));
+const FullProductLogPage = lazy(() => import("./pages/product-log/FullProductLogPage"));
+const DealerPurchaseHistoryPage = lazy(() => import("./pages/dealer-history/DealerPurchaseHistoryPage"));
 const AccessoriesPage = lazy(
   () => import("./pages/accessories/AccessoriesPage"),
 );
@@ -95,6 +97,22 @@ export default function App() {
                 element={
                   <ProtectedRoute roles={["admin"]}>
                     <DashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/product-log"
+                element={
+                  <ProtectedRoute roles={["admin"]}>
+                    <FullProductLogPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/dealer-history"
+                element={
+                  <ProtectedRoute roles={["admin"]}>
+                    <DealerPurchaseHistoryPage />
                   </ProtectedRoute>
                 }
               />

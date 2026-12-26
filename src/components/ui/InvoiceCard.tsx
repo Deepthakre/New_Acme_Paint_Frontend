@@ -15,7 +15,7 @@ interface InvoiceCardProps {
 // the same bill always looks the same wherever it's read from:
 //  1. Right after a dealer confirms a stock receipt (DealerSalePage)
 //  2. The dealer's own "Purchase History" tab (DealerPortalPage)
-//  3. The manufacturer's "Dealer Purchase History Lookup" (DashboardPage)
+//  3. The manufacturer's Dealer Purchase History Lookup page
 export default function InvoiceCard({ invoice, dealer, dealerProfile, onClose, printable = true }: InvoiceCardProps) {
   if (!invoice) return null;
   const gstPct = Math.round((invoice.gstRate ?? 0.18) * 100);

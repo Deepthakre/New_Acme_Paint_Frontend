@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { IconDroplet, IconQrCode, IconX, IconUsers } from '../ui/Icons';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { IconQrCode, IconX, IconUsers, IconLogOut } from '../ui/Icons';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -27,10 +27,22 @@ const LINKS = [
   { target: 'claim-reward', label: 'Claim Reward', icon: IconQrCode },
 ];
 
-export default function PainterShell({ children }: { children: ReactNode }) {
+export default function PainterShell({ children, onLogout }: { children: ReactNode; onLogout?: () => void }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(LINKS[0].target);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const cancelBtnRef = useRef<HTMLButtonElement>(null);
   const current = LINKS.find((l) => l.target === active) ?? LINKS[0];
+
+  useEffect(() => {
+    if (!showLogoutConfirm) return;
+    cancelBtnRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowLogoutConfirm(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [showLogoutConfirm]);
 
   // Everything lives on one page: the menu scrolls to a section instead of changing the route.
   function go(target: string) {
@@ -45,7 +57,7 @@ export default function PainterShell({ children }: { children: ReactNode }) {
     <div className="app-shell min-h-screen bg-bg">
       <aside className={`app-sidebar no-print ${open ? 'mobile-open' : ''}`}>
         <div className="sidebar-brand">
-          <div className="brand-mark"><IconDroplet className="w-5 h-5" strokeWidth={2.2} /></div>
+          <div className="brand-mark"><img src="/branding/acme-logo.jpeg" alt="" /></div>
           <div>
             <div className="brand-name">Acme<span>Paint</span></div>
             <div className="brand-sub">PAINTER REWARDS</div>
@@ -72,19 +84,30 @@ export default function PainterShell({ children }: { children: ReactNode }) {
             <div className="profile-name">Painter</div>
             <div className="profile-role">Reward programme</div>
           </div>
+          {onLogout && (
+            <button type="button" onClick={() => setShowLogoutConfirm(true)} className="painter-logout-button" aria-label="Log out">
+              <IconLogOut className="w-4 h-4" />
+              <span>Logout</span>
+            </button>
+          )}
         </div>
       </aside>
 
       <div className="mobile-topbar no-print">
         <button className="mobile-menu" onClick={() => setOpen(true)} aria-label="Open navigation"><span /><span /><span /></button>
         <div className="mobile-title">
-          <div className="brand-mark small"><IconDroplet className="w-4 h-4" /></div>
+          <div className="brand-mark small"><img src="/branding/acme-logo.jpeg" alt="" /></div>
           <div>
             <div className="brand-name">Acme<span>Paint</span></div>
             <div className="mobile-page">{current.label}</div>
           </div>
         </div>
-        <span style={{ width: 38 }} />
+        {onLogout ? (
+          <button type="button" onClick={() => setShowLogoutConfirm(true)} className="mobile-logout painter-mobile-logout" aria-label="Log out">
+            <IconLogOut className="w-4 h-4" />
+            <span>Logout</span>
+          </button>
+        ) : <span style={{ width: 38 }} />}
       </div>
       {open && <button className="mobile-scrim no-print" aria-label="Close navigation" onClick={() => setOpen(false)} />}
 
@@ -93,6 +116,43 @@ export default function PainterShell({ children }: { children: ReactNode }) {
           {children}
         </div>
       </main>
+      {showLogoutConfirm && onLogout && (
+        <div className="logout-confirm-backdrop no-print" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setShowLogoutConfirm(false);
+        }}>
+          <div className="logout-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="logout-confirm-title">
+            <div className="logout-confirm-icon">
+              <IconLogOut className="w-5 h-5" />
+            </div>
+            <button
+              type="button"
+              className="logout-confirm-close"
+              aria-label="Close logout confirmation"
+              onClick={() => setShowLogoutConfirm(false)}
+            >
+              <IconX className="w-4 h-4" />
+            </button>
+            <h2 id="logout-confirm-title">Logout from AcmePaint?</h2>
+            <p>Are you sure you want to sign out of your reward account?</p>
+            <div className="logout-confirm-actions">
+              <button ref={cancelBtnRef} type="button" className="logout-cancel-btn" onClick={() => setShowLogoutConfirm(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="logout-confirm-btn"
+                onClick={() => {
+                  onLogout();
+                  setOpen(false);
+                  setShowLogoutConfirm(false);
+                }}
+              >
+                Yes, Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <PwaInstallButton />
     </div>
   );
@@ -157,9 +217,7 @@ function PwaInstallButton() {
   return (
     <>
       <button type="button" className="painter-pwa-install" onClick={() => void install()} aria-haspopup="dialog">
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none">
-          <path d="M12 3.5c3 4 6 7.6 6 11a6 6 0 1 1-12 0c0-3.4 3-7 6-11Z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <img src="/branding/acme-logo.jpeg" alt="" />
         <span>Install App</span>
       </button>
       {help && (

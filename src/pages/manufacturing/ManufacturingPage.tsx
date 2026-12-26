@@ -5,6 +5,7 @@ import PageShell from '../../components/layout/PageShell';
 import { Panel, Table, Flash, Modal } from '../../components/ui/Misc';
 import { Field, Select, NumberInput, TextInput } from '../../components/ui/Field';
 import Button, { LinkButton } from '../../components/ui/Button';
+import Pagination from '../../components/ui/Pagination';
 import QrScanner from '../../components/ui/QrScanner';
 import * as api from '../../lib/apiClient';
 import { verifyUrl, extractScannedId } from '../../lib/qr';
@@ -59,25 +60,6 @@ export default function ManufacturingPage() {
 
   return (
     <PageShell>
-      <section className="mfg-hero no-print">
-        <div className="mfg-hero-copy">
-          <div className="mfg-hero-eyebrow"><span className="mfg-hero-dot" /> PRODUCTION CONTROL</div>
-          <h1>Manufacturing &amp; QR Operations</h1>
-          <p>Start production batches, manage your paint catalogue and activate factory QR labels from one focused workspace.</p>
-          <div className="mfg-hero-meta">
-            <span><i /> Factory workflow active</span>
-            <span>QR labels remain inactive until scanned</span>
-          </div>
-        </div>
-        <div className="mfg-hero-art" aria-hidden="true">
-          <div className="mfg-paint-swipe swipe-one" />
-          <div className="mfg-paint-swipe swipe-two" />
-          <div className="mfg-can can-one"><span /></div>
-          <div className="mfg-can can-two"><span /></div>
-          <div className="mfg-roller"><b /><i /></div>
-        </div>
-      </section>
-
       <div className="mfg-tabs no-print" role="tablist" aria-label="Manufacturing sections">
         {(
           [
@@ -169,8 +151,11 @@ function buildBatchableGroups(catalog: ProductCatalogItem[], accessories: Access
 // MRP is entered right here, per batch/size — not stored on the product
 // record — since the price for a given size can change between production
 // runs.
+const BATCH_HISTORY_PAGE_SIZE = 10;
+
 function BatchPanel({ catalog, accessories }: { catalog: ProductCatalogItem[]; accessories: AccessoryItem[] }) {
   const [batches, setBatches] = useState<Batch[]>([]);
+  const [historyPage, setHistoryPage] = useState(1);
   const [activation, setActivation] = useState<BatchActivationSummary>({});
   const groups = buildBatchableGroups(catalog, accessories);
   const [category, setCategory] = useState('');
@@ -190,12 +175,25 @@ function BatchPanel({ catalog, accessories }: { catalog: ProductCatalogItem[]; a
   const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
   const [loadingSelectedLabels, setLoadingSelectedLabels] = useState(false);
 
+  const sortedBatches = useMemo(
+    () => batches.slice().sort((a, b) =>
+      b.manufacturingDate.localeCompare(a.manufacturingDate) || b.id.localeCompare(a.id)
+    ),
+    [batches]
+  );
+  const visibleBatches = useMemo(
+    () => sortedBatches.slice((historyPage - 1) * BATCH_HISTORY_PAGE_SIZE, historyPage * BATCH_HISTORY_PAGE_SIZE),
+    [historyPage, sortedBatches]
+  );
+  const hasNextHistoryPage = historyPage * BATCH_HISTORY_PAGE_SIZE < sortedBatches.length;
+
   const currentGroup = groups.find((g) => g.category === category);
   const currentItem = currentGroup?.items.find((i) => i.name === product);
   const availableSizes = currentItem?.sizes || [];
 
   const refresh = useCallback(async () => {
     setBatches(await api.listBatches());
+    setHistoryPage(1);
     setActivation(await api.getBatchActivationSummary());
   }, []);
   useEffect(() => {
@@ -387,58 +385,66 @@ function BatchPanel({ catalog, accessories }: { catalog: ProductCatalogItem[]; a
             <input
               type="checkbox"
               aria-label="Select all batches"
-              checked={batches.length > 0 && selectedBatchIds.length === batches.length}
+              checked={visibleBatches.length > 0 && visibleBatches.every((batch) => selectedBatchIds.includes(batch.id))}
               ref={(input) => {
-                if (input) input.indeterminate = selectedBatchIds.length > 0 && selectedBatchIds.length < batches.length;
+                if (input) {
+                  input.indeterminate = visibleBatches.some((batch) => selectedBatchIds.includes(batch.id)) &&
+                    !visibleBatches.every((batch) => selectedBatchIds.includes(batch.id));
+                }
               }}
-              onChange={(event) => setSelectedBatchIds(event.target.checked ? batches.map((batch) => batch.id) : [])}
+              onChange={(event) => setSelectedBatchIds((current) => {
+                const visibleIds = new Set(visibleBatches.map((batch) => batch.id));
+                return event.target.checked
+                  ? [...new Set([...current, ...visibleIds])]
+                  : current.filter((id) => !visibleIds.has(id));
+              })}
             />,
             'Batch', 'Batch No', 'Product', 'Size', 'MRP', 'Qty', 'QR Mode', 'QR Range', 'Mfg Date', 'USP Code', 'Activated', '',
           ]}
           isEmpty={batches.length === 0}
           emptyLabel="No batches produced yet."
         >
-          {batches
-            .slice()
-            .reverse()
-            .map((b) => {
-              const act = activation[b.id] || { total: b.qty, active: 0 };
-              return (
-                <tr key={b.id} className="border-b border-line">
-                  <td className="py-2 px-2.5">
-                    <input
-                      type="checkbox"
-                      aria-label={`Select batch ${b.id}`}
-                      checked={selectedBatchIds.includes(b.id)}
-                      onChange={(event) => setSelectedBatchIds((current) =>
-                        event.target.checked
-                          ? [...current, b.id]
-                          : current.filter((id) => id !== b.id)
-                      )}
-                    />
-                  </td>
-                  <td className="py-2 px-2.5 mono">{b.id}</td>
-                  <td className="py-2 px-2.5 mono">{b.batchNo || '—'}</td>
-                  <td className="py-2 px-2.5">{b.product}</td>
-                  <td className="py-2 px-2.5">{b.size}</td>
-                  <td className="py-2 px-2.5">₹{b.mrp}</td>
-                  <td className="py-2 px-2.5">{b.qty}</td>
-                  <td className="py-2 px-2.5">{b.qrMode === 'multi' ? `Carton (${b.unitsPerCarton}/ctn)` : 'Single'}</td>
-                  <td className="py-2 px-2.5 mono text-[11px]">{b.range}</td>
-                  <td className="py-2 px-2.5 text-ink-soft">{b.manufacturingDate}</td>
-                  <td className="py-2 px-2.5">{b.uspCode || '—'}</td>
-                  <td className="py-2 px-2.5">
-                    <span className={act.active === act.total ? 'text-green font-semibold' : 'text-ochre font-semibold'}>
-                      {act.active} / {act.total}
-                    </span>
-                  </td>
-                  <td className="py-2 px-2.5">
-                    <LinkButton onClick={() => openLabels(b.id)}>Print labels</LinkButton>
-                  </td>
-                </tr>
-              );
-            })}
+          {visibleBatches.map((b) => {
+            const act = activation[b.id] || { total: b.qty, active: 0 };
+            return (
+              <tr key={b.id} className="border-b border-line">
+                <td className="py-2 px-2.5">
+                  <input
+                    type="checkbox"
+                    aria-label={`Select batch ${b.id}`}
+                    checked={selectedBatchIds.includes(b.id)}
+                    onChange={(event) => setSelectedBatchIds((current) =>
+                      event.target.checked
+                        ? [...current, b.id]
+                        : current.filter((id) => id !== b.id)
+                    )}
+                  />
+                </td>
+                <td className="py-2 px-2.5 mono">{b.id}</td>
+                <td className="py-2 px-2.5 mono">{b.batchNo || '—'}</td>
+                <td className="py-2 px-2.5">{b.product}</td>
+                <td className="py-2 px-2.5">{b.size}</td>
+                <td className="py-2 px-2.5">₹{b.mrp}</td>
+                <td className="py-2 px-2.5">{b.qty}</td>
+                <td className="py-2 px-2.5">{b.qrMode === 'multi' ? `Carton (${b.unitsPerCarton}/ctn)` : 'Single'}</td>
+                <td className="py-2 px-2.5 mono text-[11px]">{b.range}</td>
+                <td className="py-2 px-2.5 text-ink-soft">{b.manufacturingDate}</td>
+                <td className="py-2 px-2.5">{b.uspCode || '—'}</td>
+                <td className="py-2 px-2.5">
+                  <span className={act.active === act.total ? 'text-green font-semibold' : 'text-ochre font-semibold'}>
+                    {act.active} / {act.total}
+                  </span>
+                </td>
+                <td className="py-2 px-2.5">
+                  <LinkButton onClick={() => openLabels(b.id)}>Print labels</LinkButton>
+                </td>
+              </tr>
+            );
+          })}
         </Table>
+        {(historyPage > 1 || hasNextHistoryPage) && (
+          <Pagination page={historyPage} hasNext={hasNextHistoryPage} onPage={setHistoryPage} />
+        )}
       </Panel>
 
       {labelBatches && (
@@ -1081,8 +1087,7 @@ function ActivationListPanel({ refreshTick }: { refreshTick: number }) {
   const [total, setTotal] = useState(0); // total rows matching current filters (from server)
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(false); // first page / filter change
-  const [loadingMore, setLoadingMore] = useState(false); // "Show more" click
+  const [loading, setLoading] = useState(false);
 
   const [filter, setFilter] = useState('');
   const debouncedFilter = useDebouncedValue(filter, 300);
@@ -1101,25 +1106,20 @@ function ActivationListPanel({ refreshTick }: { refreshTick: number }) {
   const reqIdRef = useRef(0);
 
   const fetchPage = useCallback(
-    async (pageNo: number, replace: boolean) => {
+    async (pageNo: number) => {
       const reqId = ++reqIdRef.current;
-      if (replace) setLoading(true);
-      else setLoadingMore(true);
+      setLoading(true);
       setError('');
       try {
         const { data, pagination } = await api.paged.products({
           page: pageNo,
           limit: PAGE_SIZE,
-          sort: '-_id', // unique + stable, so "Show more" never skips/duplicates rows
+          sort: '-_id', // newest first, with a stable order across pages
           search: debouncedFilter.trim() || undefined,
           active: statusFilter === 'all' ? undefined : statusFilter === 'active',
         });
         if (reqId !== reqIdRef.current) return; // stale response — ignore
-        setProducts((prev) => {
-          if (replace) return data;
-          const seen = new Set(prev.map((p) => p.qr));
-          return [...prev, ...data.filter((p) => !seen.has(p.qr))];
-        });
+        setProducts(data);
         setPage(pagination.page);
         setTotal(pagination.totalItems);
         setHasMore(pagination.hasNextPage);
@@ -1129,7 +1129,6 @@ function ActivationListPanel({ refreshTick }: { refreshTick: number }) {
       } finally {
         if (reqId === reqIdRef.current) {
           setLoading(false);
-          setLoadingMore(false);
         }
       }
     },
@@ -1137,9 +1136,10 @@ function ActivationListPanel({ refreshTick }: { refreshTick: number }) {
   );
 
   // Page 1 loads on mount, whenever search/status changes, and after any
-  // activation scan above (refreshTick) — the list then starts again at 10.
+  // activation scan above (refreshTick).
   useEffect(() => {
-    fetchPage(1, true);
+    setPage(1);
+    fetchPage(1);
   }, [fetchPage, refreshTick]);
 
   function askInactivate(p: Product) {
@@ -1157,11 +1157,8 @@ function ActivationListPanel({ refreshTick }: { refreshTick: number }) {
       setMsg(`${target.qr} has been marked Inactive.`);
       setError('');
       setConfirmTarget(null);
-      // Update the rows already on screen instead of refetching, so the
-      // pages the user has already loaded via "Show more" don't collapse.
       if (statusFilter === 'active') {
-        setProducts((prev) => prev.filter((p) => p.qr !== target.qr));
-        setTotal((t) => Math.max(0, t - 1));
+        await fetchPage(page);
       } else {
         setProducts((prev) => prev.map((p) => (p.qr === target.qr ? { ...p, active: false } : p)));
       }
@@ -1177,7 +1174,7 @@ function ActivationListPanel({ refreshTick }: { refreshTick: number }) {
       title="All Produced QR Codes"
       subtitle={`Showing ${products.length} of ${total}${
         statusFilter === 'all' ? '' : statusFilter === 'active' ? ' active' : ' inactive'
-      } QR codes. Search by QR, batch, or product to check a specific unit's status.`}
+      } QR codes on page ${page}. Search by QR, batch, or product to check a specific unit's status.`}
     >
       <Flash kind="err">{error}</Flash>
       <Flash kind="ok">{msg}</Flash>
@@ -1217,12 +1214,8 @@ function ActivationListPanel({ refreshTick }: { refreshTick: number }) {
         ))}
       </Table>
 
-      {hasMore && (
-        <div className="flex justify-center mt-4">
-          <LinkButton type="button" onClick={() => fetchPage(page + 1, false)} disabled={loadingMore || loading}>
-            {loadingMore ? 'Loading…' : `Show more (${Math.min(PAGE_SIZE, Math.max(total - products.length, 0))} more)`}
-          </LinkButton>
-        </div>
+      {(page > 1 || hasMore) && (
+        <Pagination page={page} hasNext={hasMore} onPage={fetchPage} />
       )}
 
       {confirmTarget && (

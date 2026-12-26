@@ -183,7 +183,7 @@ export default function RewardRedeemPage() {
 
   if (productQr) {
     return (
-      <PainterShell>
+      <PainterShell onLogout={session ? signOut : undefined}>
         <ProductQrVerification key={productQr} initialQr={productQr} />
       </PainterShell>
     );
@@ -309,14 +309,16 @@ export default function RewardRedeemPage() {
     items.length ? <ul className="divide-y divide-line">{items.map(claimRow)}</ul> : <p className="text-sm text-ink-soft">{loading ? 'Loading…' : empty}</p>;
 
   return (
-    <PainterShell>
+    <PainterShell onLogout={signOut}>
       <div className="grid gap-5 max-w-5xl mx-auto">
         <section aria-label="Painter profile" className="rounded-2xl bg-green text-white p-5 sm:p-7 flex flex-wrap justify-between gap-5">
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold break-words">{profile?.name || 'Welcome, painter'}</h1>
             <p className="text-sm mt-1">{profile?.city ? `${profile.city}, ` : ''}{session.mobile}</p>
             <p className="text-sm break-all">{profile?.upiId || 'Your name, city and UPI ID are saved with your first claim.'}</p>
-            <button type="button" className="text-sm underline mt-3" onClick={signOut}>Not you? Verify another number</button>
+            <Button type="button" variant="violet" className="mt-3" onClick={signOut} title="Sign out and verify another number">
+              Logout
+            </Button>
           </div>
           <div className="sm:text-right">
             <div className="text-sm">Total received</div>

@@ -1,7 +1,7 @@
 {
   "id": "/r",
-  "name": "AcmePaint Painter Rewards",
-  "short_name": "Acme Rewards",
+  "name": "AcmePaint Rewards",
+  "short_name": "AcmePaint",
   "description": "Scan paint bucket stickers and manage painter rewards.",
   "start_url": "/r",
   "scope": "/",

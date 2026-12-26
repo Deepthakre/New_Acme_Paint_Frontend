@@ -12,6 +12,8 @@ export default function PageShell({ children }: { children: ReactNode }) {
     Warehouse: 'Dispatch, delivery tracking and stock movement',
     'Dealer Sale': 'Dealer receipts, customer sales and returns',
     Dashboard: 'Business overview, orders, stock and operational reporting',
+    'Full Product Log': 'Search and review QR-level product history',
+    'Dealer Purchase History Lookup': 'Review dealer invoices, rates and orders',
     Accessories: 'Tools, brushes, rollers and accessory inventory',
     'Dealer Portal': 'Orders, purchase history, billing and vouchers',
     'Sales Team': 'Dealer order booking, targets and purchase history',

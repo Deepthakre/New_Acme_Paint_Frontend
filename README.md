@@ -31,13 +31,13 @@ Demo logins (created by the backend's `npm run seed`; shown as quick-login butto
 
 ## What's here
 
-- **All 8 modules**, ported to routed pages with role-based access:
+- **All 10 modules**, ported to routed pages with role-based access:
   Manufacturing (3 tabs: **Start Batch** with per-size MRP entry, **Manage
   Products** with separate Add Product and Product List sections, and
   **Activate QR**), Warehouse (dispatch + shortage report), Dealer Sale
   (receive stock, sell to customer, returns, my stock), Customer Verify,
-  Dashboard, Accessories, Dealer Portal (orders/ledger/vouchers), Sales
-  Team (rep booking + targets).
+  Dashboard, Full Product Log, Dealer Purchase History Lookup, Accessories,
+  Dealer Portal (orders/ledger/vouchers), Sales Team (rep booking + targets).
 - **MRP is entered per batch, not per product.** The Product Master only
   stores which sizes a product comes in — the actual ₹ price for that size
   is typed in on the Start Batch form every time a batch is produced, since
@@ -196,15 +196,16 @@ balance. The same function backs:
 - **Dealer Portal → Orders Booked By Me** — filtered to just the orders the
   dealer placed themselves (`bookedBy === null`), separate from the full
   history above.
-- **Dashboard → Dealer Purchase History Lookup** — admin looking up any
-  dealer by name.
+- **Dealer Purchase History Lookup** — a separate admin module with dealer
+  invoices, rate history and orders, each paginated in 10-row pages.
 
 Dashboard also adds **All Dealers — Payment Status** (billed/paid/
 outstanding per dealer, reusing `getAllDealersPaymentStatus()`) and
 **⚠ Shortage Report** (the same dispatched-but-never-received data as
 Warehouse's Shortage Report, surfaced here too for a manufacturer-level
-view) alongside the existing Full Product Log and renamed **📥 Pending
-Dealer Orders — Approve / Reject**.
+view) and renamed **📥 Pending Dealer Orders — Approve / Reject**. The QR-level
+Full Product Log is a separate admin sidebar module with search, status
+filters, newest-first ordering, and pagination.
 
 ## Next: Phase 2 (backend)
 
