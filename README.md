@@ -3,14 +3,13 @@
 > `src/types.ts`. Run `npm run typecheck` to type-check without emitting,
 > `npm run lint` to lint, and `npm run build` to type-check + produce a
 > production bundle (route-level code splitting via `React.lazy`, vendor
-> chunk splitting for `xlsx`/`exceljs`/QR libs — see `vite.config.ts`). No
+> chunk splitting for ExcelJS/QR libs — see `vite.config.ts`). No
 > business logic or UI was changed as part of the migration.
 
-# TrackPaint — Frontend (Phase 1 of MERN conversion)
+# TrackPaint — Acme Paints Frontend
 
-Production-structured React frontend for the Acme/ABC Paints TrackPaint demo.
-This phase ports the full demo workflow into real components with a clean
-service-layer boundary — the backend phase plugs in without touching any page.
+React frontend for the Acme/ABC Paints TrackPaint system, backed by the
+Express/MongoDB API in the companion backend project.
 
 ## Run it
 
@@ -19,15 +18,7 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-Demo logins (created by the backend's `npm run seed`; shown as quick-login buttons in dev builds only):
-
-| Role       | Username  | Password  |
-|------------|-----------|-----------|
-| Admin      | admin      | Admin@123     |
-| Warehouse  | warehouse  | Warehouse@123 |
-| Dealer     | dealer1    | Dealer@123    |
-| Sales Rep  | salesrep1  | SalesRep@123  |
-| Customer   | customer1  | Customer@123  |
+Local demo accounts are optional and must be explicitly enabled for an isolated development/test database using `SEED_DEMO_ACCOUNTS=true` in the backend environment. Demo login buttons are development-only; never use demo accounts in production.
 
 ## What's here
 
@@ -83,21 +74,34 @@ Demo logins (created by the backend's `npm run seed`; shown as quick-login butto
   carries an HMAC-based signature so a scanner can detect a hand-typed or
   altered code, not just look up an ID.
 
-## Architecture — how the backend plugs in
+- **Bucket-linked painter rewards** — coupons are generated from a paint
+  manufacturing batch, printed with their Bucket IDs, activated by scanner,
+  and claimed against the dispatched bucket's dealer. Duplicate coupon
+  mappings and claims are rejected by backend database constraints.
+- **Manufacturer Tracking dashboard** — manufactured and dispatched bucket
+  totals, dealer/product stock (including in-transit units), exact paginated
+  dealer bucket lists, dealer-attributed claims, and paid rewards.
+- **QR replacement history** — damaged bucket labels can be reprinted with
+  the same signed Bucket ID; the reason, actor, and timestamp are recorded
+  alongside QR activation events.
 
-`src/lib/dataService.ts` is the **only file that should change** when the
-Express/Mongo backend exists. Every function in it is already `async` and
-shaped like a REST response. Swap each function body for a `fetch('/api/...')`
-call — page components never touch storage directly, so nothing else moves.
+## Frontend/backend integration
+
+`src/lib/apiClient.ts` owns the staff REST client, access-token refresh, and
+typed API methods. Painter OTP sessions use a separate client in
+`src/lib/rewardApi.ts`, so painter authentication cannot mix with staff
+sessions. Manufacturing, warehouse dispatch, painter rewards, and the
+manufacturer dashboard share `Product.qr` as the Bucket ID.
 
 ```
 src/
   lib/
-    dataService.ts   ← swap point: mock in-memory store → real API calls
-    qr.ts            ← QR signing (client-side placeholder, see below)
+    apiClient.ts     ← authenticated staff API
+    rewardApi.ts     ← separate painter OTP/session API
+    qr.ts            ← QR URL/scanning helpers; signing is server-side
     constants.ts     ← roles, product master, company info
   context/
-    AuthContext.tsx  ← swap to real JWT storage + refresh here
+    AuthContext.tsx  ← access-token and refresh-cookie session handling
   routes/
     ProtectedRoute.tsx ← UI-level guard; backend must re-check role too
   components/
@@ -106,28 +110,19 @@ src/
   pages/              ← one folder per module
 ```
 
-`vite.config.ts` already proxies `/api/*` to `http://localhost:4000` in dev,
-so once the backend is running, `dataService.ts` calls to relative `/api/...`
-paths work in both dev and prod without extra config.
+Set `VITE_API_URL` to the backend API base (for example,
+`http://localhost:5000/api`) and `VITE_PUBLIC_URL` to the public frontend
+origin before printing reward coupons.
 
-## ⚠ Before this goes to production
+## Production integration notes
 
-1. **QR signing must move server-side.** `src/lib/qr.ts` currently signs
-   with a key embedded in the JS bundle — anyone can read it in devtools and
-   forge valid-looking codes. It exists only so the UI, print layout, and
-   verify flow could be built and tested now. Replace it with server-issued
-   signatures (mint + sign at batch-completion time in the backend; the
-   client should never hold the signing key). Keep the `id.signature`
-   payload shape so nothing downstream changes.
-2. **Auth is unhashed and client-side only right now.** `dataService.ts`
-   compares plaintext passwords in memory. The real backend needs bcrypt
-   hashing, JWT issuance, and role checks enforced server-side on every
-   route — `ProtectedRoute.tsx` is a UX convenience, not a security boundary.
-3. **OTP for voucher redemption is simulated** (`sendVoucherOtp` returns the
-   code directly for demo purposes). A real implementation sends it via SMS
-   gateway and never returns it to the client.
-4. All data resets on page refresh — it's in-memory, by design, until the
-   backend lands.
+- The backend creates and signs bucket QR codes. Do not use the development
+  signer in `src/lib/qr.ts` to create production identifiers or signatures.
+- Server routes enforce roles, stock transitions, one coupon per Bucket ID,
+  and one reward claim per coupon/bucket. Frontend route guards are only a
+  user-experience layer.
+- RazorpayX payouts, webhook handling, SMS configuration, and database
+  index setup are documented in the backend's `REWARD_MODULE.md`.
 
 ## QR activation workflow
 
@@ -207,8 +202,13 @@ view) and renamed **📥 Pending Dealer Orders — Approve / Reject**. The QR-le
 Full Product Log is a separate admin sidebar module with search, status
 filters, newest-first ordering, and pagination.
 
-## Next: Phase 2 (backend)
+## Paint bucket and rewards flow
 
-Once you're happy with the frontend, the natural next step is the Express +
-MongoDB API matching `dataService.ts`'s function signatures — that keeps
-this frontend as the shared contract instead of designing the schema blind.
+Manufacturing creates an individual signed QR and Bucket ID for every unit.
+Sticker replacements keep the Bucket ID, rotate its signed QR version so the
+old sticker stops working, and append to that bucket's activation/replacement
+history. In Painter Rewards, coupons link to unique paint buckets. Warehouse
+dispatch assigns each bucket to a registered dealer and tracks it as in
+transit until receipt. Dealer receipt adds it to on-hand stock; sale removes
+it immediately, while the original dealer assignment remains for painter
+reward attribution.

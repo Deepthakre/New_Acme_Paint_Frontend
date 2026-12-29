@@ -1,18 +1,88 @@
-import type { MouseEvent, ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { IconX } from './Icons';
 
-interface PanelProps { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; children?: ReactNode; }
-export function Panel({ title, subtitle, actions, children }: PanelProps) {
+interface PanelProps { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; children?: ReactNode; className?: string; }
+
+function SubtitleTooltip({ subtitle }: { subtitle: ReactNode }) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
+
+  function updatePosition() {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const width = Math.min(340, window.innerWidth - 24);
+    const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
+    const top = rect.bottom + 10 + 220 > window.innerHeight
+      ? Math.max(12, rect.top - 230)
+      : rect.bottom + 10;
+    setPosition({ top, left });
+  }
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = () => setOpen(false);
+    const closeOutside = (event: Event) => {
+      if (!triggerRef.current?.contains(event.target as Node)) close();
+    };
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
+    document.addEventListener('pointerdown', closeOutside);
+    return () => {
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
+      document.removeEventListener('pointerdown', closeOutside);
+    };
+  }, [open]);
+
   return (
-    <section className="ui-panel">
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="ui-info-tooltip-trigger"
+        aria-label="Show section information"
+        aria-expanded={open}
+        onMouseEnter={() => { updatePosition(); setOpen(true); }}
+        onMouseLeave={() => setOpen(false)}
+        onFocus={() => { updatePosition(); setOpen(true); }}
+        onBlur={() => setOpen(false)}
+        onClick={() => { updatePosition(); setOpen(true); }}
+      >
+        ⓘ
+      </button>
+      {open && createPortal(
+        <div
+          className="ui-info-tooltip"
+          style={{ top: position.top, left: position.left, width: Math.min(340, window.innerWidth - 24) }}
+          role="tooltip"
+          onMouseEnter={() => setOpen(true)}
+          onMouseLeave={() => setOpen(false)}
+        >
+          {subtitle}
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
+
+export function Panel({ title, subtitle, actions, children, className = '' }: PanelProps) {
+  const hasBody = children !== undefined && children !== null && children !== false && children !== '';
+  return (
+    <section className={`ui-panel ${className}`}>
       <div className="ui-panel-head">
         <div className="min-w-0">
-          <h2 className="ui-panel-title">{title}</h2>
-          {subtitle && <div className="ui-panel-subtitle">{subtitle}</div>}
+          <div className="ui-panel-title-row">
+            <h2 className="ui-panel-title">{title}</h2>
+            {subtitle && <SubtitleTooltip subtitle={subtitle} />}
+          </div>
         </div>
         {actions && <div className="ui-panel-actions">{actions}</div>}
       </div>
-      <div className="ui-panel-body">{children}</div>
+      {hasBody && <div className="ui-panel-body">{children}</div>}
     </section>
   );
 }

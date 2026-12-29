@@ -25,7 +25,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          'vendor-excel': ['xlsx', 'exceljs'],
+          'vendor-excel': ['exceljs'],
           'vendor-qr': ['qrcode.react', 'html5-qrcode'],
         },
       },

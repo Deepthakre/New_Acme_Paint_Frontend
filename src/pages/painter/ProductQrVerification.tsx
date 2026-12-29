@@ -4,7 +4,7 @@ import { Field, TextInput } from '../../components/ui/Field';
 import Button from '../../components/ui/Button';
 import ConveyorTracker from '../../components/layout/ConveyorTracker';
 import * as api from '../../lib/apiClient';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import type { VerifyProductFound, VerifyProductResult } from '../../types';
 
 function DetailRow({ label, value, mono, className = '' }: { label: string; value: ReactNode; mono?: boolean; className?: string }) {
@@ -16,7 +16,13 @@ function DetailRow({ label, value, mono, className = '' }: { label: string; valu
   );
 }
 
-export default function ProductQrVerification({ initialQr = '' }: { initialQr?: string }) {
+export default function ProductQrVerification({
+  initialQr = '',
+  detailsOnly = false,
+}: {
+  initialQr?: string;
+  detailsOnly?: boolean;
+}) {
   const { user } = useAuth();
   const [qrString, setQrString] = useState(initialQr);
   const [result, setResult] = useState<VerifyProductFound | null>(null);
@@ -39,6 +45,8 @@ export default function ProductQrVerification({ initialQr = '' }: { initialQr?: 
         if (data.reason === 'signature_mismatch') {
           setTamperFlag(true);
           setError('This QR signature does not match its product ID. Treat this bucket as unverified.');
+        } else if (data.reason === 'replaced_qr') {
+          setError('This QR sticker has been replaced. Scan the current sticker to verify this bucket.');
         } else {
           setError('This QR code was not found. It may be fake, mistyped, or not yet registered.');
         }
@@ -52,19 +60,14 @@ export default function ProductQrVerification({ initialQr = '' }: { initialQr?: 
     }
   }, []);
 
-  // Lets a logged-in factory/warehouse user activate a unit right from this
-  // same scan — without this, scanning a freshly printed label here (which
-  // is exactly what happens by default, since the printed QR encodes this
-  // product-label link) never marks the unit active, because activation is
-  // otherwise ONLY reachable from Manufacturing → "Activate QR", a separate
-  // tab the scanner never lands on. Still a deliberate, explicit click —
-  // nothing here activates automatically just from opening the page.
-  const canActivate = Boolean(user && (user.role === 'admin' || user.role === 'warehouse'));
+  // Interactive verification can activate a unit for factory/warehouse staff;
+  // the public label-scan view is details-only and never exposes this action.
+  const canActivate = !detailsOnly && Boolean(user && (user.role === 'admin' || user.role === 'warehouse'));
   async function handleActivateHere() {
     if (!qrString) return;
     setActivateMsg(''); setError(''); setActivateBusy(true);
     try {
-      await api.activateScan(String(qrString).split('.')[0]);
+      await api.activateScan(qrString);
       setActivateMsg('Activated — ready for dispatch.');
       await runVerify(qrString);
     } catch (err) {
@@ -77,6 +80,51 @@ export default function ProductQrVerification({ initialQr = '' }: { initialQr?: 
   useEffect(() => {
     if (initialQr) runVerify(initialQr);
   }, [initialQr, runVerify]);
+
+  if (detailsOnly) {
+    return (
+      <main className="min-h-screen bg-bg px-4 py-8 sm:px-6">
+        <div className="mx-auto max-w-3xl">
+          <header className="mb-6">
+            <div className="text-lg font-bold tracking-wide text-ink">ACME<span className="text-teal">PAINTS</span></div>
+            <p className="mt-1 text-sm text-ink-soft">Paint product verification</p>
+          </header>
+          {!initialQr && (
+            <Panel title="Product QR not provided">
+              <p className="text-sm text-ink-soft">Scan a product label QR code to view its details.</p>
+            </Panel>
+          )}
+          {busy && (
+            <Panel title="Verifying product">
+              <p className="text-sm text-ink-soft">Checking the product QR code…</p>
+            </Panel>
+          )}
+          {error && (
+            <Panel title={tamperFlag ? 'Signature mismatch' : 'Product not verified'}>
+              <Flash kind="err">{error}</Flash>
+            </Panel>
+          )}
+          {result && (
+            <Panel title={result.product.product} subtitle={`${result.product.size} · Item code ${result.master.itemCode}`}>
+              <p className="mb-4 text-sm text-ink-soft">{result.master.usp}</p>
+              <div className="grid grid-cols-1 gap-x-6 gap-y-3 border-t border-line pt-4 text-sm sm:grid-cols-2">
+                <DetailRow label="Bucket ID" value={result.product.qr} mono />
+                <DetailRow label="Current status" value={result.product.status} />
+                <DetailRow label="Activation" value={result.product.active ? 'Active — ready for dispatch' : 'Not yet activated'} />
+                <DetailRow label="Item / Product Code" value={result.master.itemCode} />
+                <DetailRow label="Size / Quantity" value={result.product.size} />
+                <DetailRow label="MRP" value={result.mrp ? `₹${result.mrp}` : '—'} />
+                <DetailRow label="Manufacturing Date" value={result.manufacturingDate || '—'} />
+                <DetailRow label="Manufactured By" value={result.master.manufacturedBy} />
+                <DetailRow label="Manufacturer Address" value={result.master.address} />
+                <DetailRow label="Helpline" value={result.master.helpline} />
+              </div>
+            </Panel>
+          )}
+        </div>
+      </main>
+    );
+  }
 
   return (
     <>

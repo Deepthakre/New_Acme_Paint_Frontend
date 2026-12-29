@@ -128,10 +128,10 @@ export function printRewardStickers(codes: PrintableBarcode[], paper: StickerPap
   }, 150);
 }
 
-/** CSV for a print vendor: serial, size, code, url. */
+/** CSV for a print vendor: serial, size, bucket ID, code, url. */
 export function barcodesCsv(codes: PrintableBarcode[]): string {
   const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
-  return ['serial,size,code,url', ...codes.map((c) => [c.serial, c.size, c.code, rewardUrl(c.code)].map(q).join(','))].join('\n');
+  return ['serial,size,bucketId,code,url', ...codes.map((c) => [c.serial, c.size, c.bucketId || '', c.code, rewardUrl(c.code)].map(q).join(','))].join('\n');
 }
 
 export function downloadText(filename: string, text: string): void {

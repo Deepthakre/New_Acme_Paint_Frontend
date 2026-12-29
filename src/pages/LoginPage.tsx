@@ -1,28 +1,12 @@
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { ROLE_LABELS, ROLE_HOME } from '../lib/constants';
 import { IconEye, IconEyeOff } from '../components/ui/Icons';
 import skavopLogo from '../../assets/skavop-logo.png';
 import type { Role } from '../types';
-import { useToast } from '../context/ToastContext';
-const SELF_REGISTER_ROLES: Role[] = ['dealer', 'salesrep', 'customer'];
-
-interface DemoAccount {
-  label: string;
-  role: Role;
-  user: string;
-  pass: string;
-}
-
-// Demo logins are for local development only; tree-shaken out of production.
-const DEMO_ACCOUNTS: DemoAccount[] = !import.meta.env.DEV ? [] : [
-  { label: 'Admin', role: 'admin', user: 'admin', pass: 'Admin@123' },
-  { label: 'Warehouse', role: 'warehouse', user: 'warehouse', pass: 'Warehouse@123' },
-  { label: 'Dealer', role: 'dealer', user: 'dealer1', pass: 'Dealer@123' },
-  { label: 'Sales Rep', role: 'salesrep', user: 'salesrep1', pass: 'SalesRep@123' },
-  { label: 'Customer', role: 'customer', user: 'customer1', pass: 'Customer@123' },
-];
+import { useToast } from '../context/useToast';
+const SELF_REGISTER_ROLES: Role[] = ['dealer', 'customer'];
 
 function RoleIcon({ role, className = 'w-4 h-4' }: { role: Role; className?: string }): ReactElement {
   const paths: Record<Role, ReactElement> = {
@@ -48,12 +32,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  function applyDemo(demo: DemoAccount) {
-    setRole(demo.role);
-    setUsername(demo.user);
-    setPassword(demo.pass);
-  }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -200,33 +178,12 @@ export default function LoginPage() {
 
           <p className="login-account-note">
             {SELF_REGISTER_ROLES.includes(role) ? (
-              <>New {ROLE_LABELS[role].toLowerCase()}? <Link to={`/register?role=${role}`}>Create an account</Link></>
+              <>New {ROLE_LABELS[role].toLowerCase()}? <Link to={`/register?role=${role}`}>Create an Account</Link></>
             ) : (
               <>{ROLE_LABELS[role]} accounts are created by the admin — contact your administrator for access.</>
             )}
           </p>
 
-          {DEMO_ACCOUNTS.length > 0 && (
-          <div className="login-demo-section">
-            <div className="login-demo-heading"><span>Quick demo access</span><em>Select a role</em></div>
-            <div className="login-demo-grid">
-              {DEMO_ACCOUNTS.map((demo) => {
-                const isSelected = role === demo.role && username === demo.user;
-                return (
-                  <button
-                    key={demo.user}
-                    type="button"
-                    onClick={() => applyDemo(demo)}
-                    className={isSelected ? 'selected' : ''}
-                  >
-                    <RoleIcon role={demo.role} className="w-3.5 h-3.5" />
-                    {demo.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          )}
 
           <div className="login-secure-note">
             <span>✓</span> Secure access · AcmePaint manufacturing workspace

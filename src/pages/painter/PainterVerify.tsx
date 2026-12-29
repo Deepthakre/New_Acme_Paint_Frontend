@@ -8,8 +8,17 @@ import { rewardApi, type PainterSession } from '../../lib/rewardApi';
  * Step "verify your mobile": mobile number -> 6-digit OTP. No password, no registration form.
  * (Name / city / UPI ID are asked later, together with the claim.)
  */
-export default function PainterVerify({ intro, onVerified }: { intro?: string; onVerified: (s: PainterSession) => void }) {
+export default function PainterVerify({
+  intro,
+  initialName = '',
+  onVerified,
+}: {
+  intro?: string;
+  initialName?: string;
+  onVerified: (s: PainterSession, name: string) => void;
+}) {
   const [step, setStep] = useState<'mobile' | 'otp'>('mobile');
+  const [name, setName] = useState(initialName);
   const [mobile, setMobile] = useState('');
   const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
@@ -29,7 +38,7 @@ export default function PainterVerify({ intro, onVerified }: { intro?: string; o
     try {
       const verified = await rewardApi.sendOtp(mobile);
       if (verified) {
-        onVerified(verified);
+        onVerified(verified, name.trim());
         return;
       }
       setStep('otp');
@@ -46,9 +55,22 @@ export default function PainterVerify({ intro, onVerified }: { intro?: string; o
     setError('');
     setBusy(true);
     try {
-      onVerified(await rewardApi.verifyOtp(mobile, otp));
+      onVerified(await rewardApi.verifyOtp(mobile, otp), name.trim());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resendOtp() {
+    setError('');
+    setBusy(true);
+    try {
+      await rewardApi.resendOtp(mobile);
+      setCooldown(30);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not resend the OTP.');
     } finally {
       setBusy(false);
     }
@@ -59,10 +81,13 @@ export default function PainterVerify({ intro, onVerified }: { intro?: string; o
       <Flash kind="err">{error}</Flash>
       {step === 'mobile' ? (
         <form onSubmit={sendOtp} className="grid gap-4 max-w-sm">
-          <Field label="Mobile number · मोबाइल नंबर">
-            <TextInput inputMode="numeric" autoComplete="tel" maxLength={10} placeholder="10-digit mobile" value={mobile} onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))} required autoFocus />
+          <Field label="Name">
+            <TextInput autoComplete="name" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
           </Field>
-          <Button type="submit" variant="green" disabled={busy || !/^[6-9]\d{9}$/.test(mobile)}>{busy ? 'Checking…' : 'Continue'}</Button>
+          <Field label="Mobile number · मोबाइल नंबर">
+            <TextInput inputMode="numeric" autoComplete="tel" maxLength={10} placeholder="10-digit mobile" value={mobile} onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))} required />
+          </Field>
+          <Button type="submit" variant="green" disabled={busy || name.trim().length < 2 || !/^[6-9]\d{9}$/.test(mobile)}>{busy ? 'Sending OTP…' : 'Send OTP'}</Button>
         </form>
       ) : (
         <form onSubmit={verify} className="grid gap-4 max-w-sm">
@@ -70,11 +95,14 @@ export default function PainterVerify({ intro, onVerified }: { intro?: string; o
             OTP sent to <span className="mono">{mobile}</span>.{' '}
             <LinkButton type="button" onClick={() => { setStep('mobile'); setOtp(''); setError(''); }}>Change number</LinkButton>
           </div>
+          <Field label="Name">
+            <TextInput autoComplete="name" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} required />
+          </Field>
           <Field label="6-digit OTP">
             <TextInput inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} required autoFocus />
           </Field>
-          <Button type="submit" variant="green" disabled={busy || otp.length !== 6}>{busy ? 'Verifying…' : 'Verify'}</Button>
-          <LinkButton type="button" disabled={cooldown > 0 || busy} onClick={() => sendOtp()}>{cooldown > 0 ? `Resend OTP in ${cooldown}s` : 'Resend OTP'}</LinkButton>
+          <Button type="submit" variant="green" disabled={busy || name.trim().length < 2 || otp.length !== 6}>{busy ? 'Verifying…' : 'Verify'}</Button>
+          <LinkButton type="button" disabled={cooldown > 0 || busy} onClick={resendOtp}>{cooldown > 0 ? `Resend OTP in ${cooldown}s` : 'Resend OTP'}</LinkButton>
         </form>
       )}
     </Panel>

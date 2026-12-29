@@ -1,6 +1,7 @@
 import { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useSearchParams } from "react-router-dom";
-import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AuthProvider } from "./context/AuthContext";
+import { useAuth } from "./context/useAuth";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ROLE_HOME } from "./lib/constants";
@@ -25,6 +26,9 @@ const AccessoriesPage = lazy(
 const DealerPortalPage = lazy(() => import("./pages/portal/DealerPortalPage"));
 const SalesTeamPage = lazy(() => import("./pages/sales/SalesTeamPage"));
 const RewardRedeemPage = lazy(() => import("./pages/painter/RewardRedeemPage"));
+const ProductQrVerification = lazy(
+  () => import("./pages/painter/ProductQrVerification"),
+);
 const PainterRewardsPage = lazy(
   () => import("./pages/rewards/PainterRewardsPage"),
 );
@@ -47,7 +51,13 @@ function RootRedirect() {
 function LegacyVerifyRedirect() {
   const [searchParams] = useSearchParams();
   const qr = searchParams.get("qr");
-  return <Navigate to={qr ? `/r?productQr=${encodeURIComponent(qr)}` : "/r"} replace />;
+  return <Navigate to={qr ? `/product-verify?qr=${encodeURIComponent(qr)}` : "/r"} replace />;
+}
+
+function ProductVerificationRoute() {
+  const [searchParams] = useSearchParams();
+  const qr = searchParams.get("qr") || "";
+  return <ProductQrVerification key={qr} initialQr={qr} detailsOnly />;
 }
 
 export default function App() {
@@ -85,8 +95,9 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
-              {/* Old printed product-label links remain usable through the unified /r entry. */}
+              {/* Keep legacy product-label links working without routing through painter rewards. */}
               <Route path="/verify" element={<LegacyVerifyRedirect />} />
+              <Route path="/product-verify" element={<ProductVerificationRoute />} />
               {/* Painter reward programme: public pages (no staff login). The painter proves their mobile with an OTP.
                   /r/<code> is what the QR sticker inside the bucket opens. */}
               <Route path="/painter" element={<RewardRedeemPage />} />

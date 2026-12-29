@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 // import PageShell from '../../components/layout/PageShell';
 import PainterShell from '../../components/layout/PainterShell';
 import { Panel, Flash, Modal, StatCard } from '../../components/ui/Misc';
@@ -8,7 +8,6 @@ import Button, { LinkButton } from '../../components/ui/Button';
 import QrScanner from '../../components/ui/QrScanner';
 import StatusPill from '../../components/ui/StatusPill';
 import PainterVerify from './PainterVerify';
-import ProductQrVerification from './ProductQrVerification';
 import { rewardApi, getSession, clearSession, rememberSaved, UPI_RE, type PainterSession } from '../../lib/rewardApi';
 import { formatPaise, type ClaimOutcome, type CodeInfo, type MyClaim } from '../../types';
 
@@ -182,11 +181,7 @@ export default function RewardRedeemPage() {
   }
 
   if (productQr) {
-    return (
-      <PainterShell onLogout={session ? signOut : undefined}>
-        <ProductQrVerification key={productQr} initialQr={productQr} />
-      </PainterShell>
-    );
+    return <Navigate to={`/product-verify?qr=${encodeURIComponent(productQr)}`} replace />;
   }
 
   // ------------------------------------------------------------------ not verified yet
@@ -195,7 +190,11 @@ export default function RewardRedeemPage() {
      <PainterShell>
         {error && <Flash kind="err">{error}</Flash>}
         {codeParam && <Flash kind="ok">Reward sticker detected. Verify your mobile number to claim it.</Flash>}
-        <PainterVerify intro="Verify your mobile number to claim your cash reward. It takes less than a minute." onVerified={(s) => { setSession(s); setError(''); }} />
+        <PainterVerify
+          intro="Verify your mobile number to claim your cash reward. It takes less than a minute."
+          initialName={name}
+          onVerified={(s, verifiedName) => { setName(verifiedName); setSession(s); setError(''); }}
+        />
       </PainterShell>
     );
   }
@@ -208,12 +207,13 @@ export default function RewardRedeemPage() {
   const history = rows.filter((c) => c.status === 'PAID');
 
   const claimCard = result ? (
-        <Panel title={failed ? 'Payment did not go through' : paid ? '✓ Reward successful!' : result.status === 'PROCESSING' ? 'Reward processing' : 'Reward pending'} subtitle={`${result.size} bucket · ${formatPaise(result.amountPaise)}`}>
+        <Panel title={failed ? 'Payment did not go through' : paid ? '✓ Reward successful!' : result.status === 'PROCESSING' ? 'Reward processing' : 'Reward pending'} subtitle={`${result.size} bucket · ${formatPaise(result.amountPaise)}${result.bucketId ? ` · ${result.bucketId}` : ''}`}>
           <Flash kind="err">{error}</Flash>
           <div className={`p-5 rounded-xl border mb-5 bg-white ${failed ? 'border-red' : 'border-green'}`}>
             <div className={`text-2xl font-semibold ${failed ? 'text-red' : 'text-green'}`}>{formatPaise(result.amountPaise)}</div>
             <p className="text-sm mt-2">{result.message}</p>
             <div className="text-xs text-ink-soft mt-2">Reference: <span className="mono">{result.claimId}</span></div>
+            {result.bucketId && <div className="text-xs text-ink-soft mt-2">Bucket <span className="mono">{result.bucketId}</span> · Dealer {result.dealer || '—'}</div>}
           </div>
           {failed && (
             <div className="grid gap-3 max-w-md mb-5">
@@ -250,6 +250,7 @@ export default function RewardRedeemPage() {
               <div className="text-xs uppercase font-semibold text-ink-soft">Your reward · आपका इनाम</div>
               <div className="text-3xl font-semibold text-green">{formatPaise(info.amountPaise)}</div>
               <div className="text-sm text-ink-soft">for this {info.size} bucket</div>
+              {info.bucketId && <div className="text-xs text-ink-soft mt-2">Bucket <span className="mono">{info.bucketId}</span> · Dealer {info.dealer || '—'}</div>}
             </div>
             <Field label="Your name · आपका नाम"><TextInput value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required /></Field>
             <Field label="City · शहर"><TextInput value={city} onChange={(e) => setCity(e.target.value)} autoComplete="address-level2" required /></Field>
@@ -268,6 +269,7 @@ export default function RewardRedeemPage() {
                 <div className="text-2xl font-semibold mt-1">{formatPaise(info.amountPaise)} → <span className="mono break-all">{upi.trim().toLowerCase()}</span></div>
                 <div className="text-sm mt-2">Payout method: <strong>UPI ID</strong></div>
                 <div className="text-sm text-ink-soft mt-2">{name.trim()} · {city.trim()} · {session.mobile}</div>
+                {info.bucketId && <div className="text-sm text-ink-soft mt-2">Bucket <span className="mono">{info.bucketId}</span> · Dealer {info.dealer || '—'}</div>}
               </div>
               <div className="flex gap-3 flex-wrap">
                 <Button variant="green" disabled={busy} onClick={claim}>{busy ? 'Confirming…' : 'Confirm'}</Button>
@@ -285,6 +287,7 @@ export default function RewardRedeemPage() {
         <div className="min-w-0">
           <div className="text-lg font-semibold">{formatPaise(c.amountPaise)} <span className="text-sm font-normal text-ink-soft">{c.size} bucket</span></div>
           <div className="text-xs text-ink-soft break-all">{fmt(c.createdAt)}, to {c.upiId}</div>
+          {c.bucketId && <div className="text-xs text-ink-soft">Bucket <span className="mono">{c.bucketId}</span> · Dealer {c.dealer || '—'}</div>}
           {c.status === 'PAID' && c.utr && <div className="text-xs text-ink-soft break-all">UTR: {c.utr}</div>}
         </div>
         <StatusPill status={c.status}>{LABEL[c.status] || c.status}</StatusPill>

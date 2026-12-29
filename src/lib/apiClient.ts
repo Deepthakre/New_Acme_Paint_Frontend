@@ -7,6 +7,7 @@ import axios, { AxiosError, type AxiosInstance } from 'axios';
 import type {
   User,
   RegisterPayload,
+  SalesRepRegistrationPayload,
   SalesRepDealerRegistrationPayload,
   DealerProfile,
   Product,
@@ -38,10 +39,14 @@ import type {
   RewardStats,
   GenerateBarcodesResult,
   ActiveRewardBarcode,
+  RewardBarcodeAdminRow,
   RewardBarcodeActivationResult,
   BarcodeRun,
   RewardClaimRow,
   PainterAdminRow,
+  ManufacturerTrackingStats,
+  SalesAnalyticsData,
+  SalesAnalyticsPeriod,
 } from '../types';
 
 import { ApiRequestError, parseValidationIssues } from './apiError';
@@ -61,7 +66,7 @@ export interface Pagination {
 // Dev falls back to localhost; a production build without VITE_API_URL is a
 // deploy mistake, so fail loudly instead of silently calling localhost.
 const BASE_URL: string =
-  import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'https://new-acme-paint-backend-1.onrender.com/api' : '');
+  import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000/api' : '');
 if (!BASE_URL) {
   throw new Error('VITE_API_URL is not set. Configure it in your production environment.');
 }
@@ -229,6 +234,10 @@ export async function register(payload: RegisterPayload): Promise<User> {
   return data.user;
 }
 
+export async function registerSalesRep(payload: SalesRepRegistrationPayload): Promise<User> {
+  return post('/auth/salesreps', payload);
+}
+
 export async function registerDealerForSalesRep(payload: SalesRepDealerRegistrationPayload): Promise<User> {
   return post('/auth/salesrep/dealers', payload);
 }
@@ -300,6 +309,9 @@ export async function getCartonUnits(cartonId: string): Promise<{ carton: Carton
 export async function getBatchActivationSummary(): Promise<BatchActivationSummary> {
   return get('/manufacturing/batches/activation-summary');
 }
+export async function replaceBucketQr(bucketId: string, reason: string): Promise<Product> {
+  return post(`/manufacturing/buckets/${encodeURIComponent(bucketId)}/replace-qr`, { reason });
+}
 
 // ---------- WAREHOUSE / PRODUCTS ----------
 export async function listProducts(): Promise<Product[]> {
@@ -340,7 +352,7 @@ export async function getShortages(): Promise<Product[]> {
 export async function getPendingDeliveries(): Promise<PendingDeliveryRow[]> {
   return getAll('/warehouse/receive/pending-deliveries');
 }
-export async function forceConfirmDelivery(args: { qrs: string[]; confirmedBy: string }): Promise<ConfirmReceiptResult> {
+export async function forceConfirmDelivery(args: { qrs: string[] }): Promise<ConfirmReceiptResult> {
   return post('/warehouse/receive/force-confirm', { qrs: args.qrs });
 }
 
@@ -430,6 +442,12 @@ export async function listVouchers(dealer: string): Promise<Voucher[]> {
 export async function getDashboardStats(): Promise<DashboardStats> {
   return get('/dashboard/stats');
 }
+export async function getManufacturerTracking(): Promise<ManufacturerTrackingStats> {
+  return get('/dashboard/manufacturer-tracking');
+}
+export async function getSalesAnalytics(args: { period: SalesAnalyticsPeriod; product?: string }): Promise<SalesAnalyticsData> {
+  return get('/dashboard/sales-analytics', args);
+}
 
 // ---------- PAINTER REWARD PROGRAMME (admin) ----------
 export async function getRewardStats(): Promise<RewardStats> {
@@ -443,6 +461,9 @@ export async function setRewardRate(args: { size: string; amountRupees: number; 
 }
 export async function generateBarcodes(args: { size: string; count: number; label: string }): Promise<GenerateBarcodesResult> {
   return post('/admin/rewards/barcodes/generate', args);
+}
+export async function generateBarcodesForBatch(args: { batchId: string; count: number; label: string }): Promise<GenerateBarcodesResult> {
+  return post('/admin/rewards/barcodes/generate-for-batch', args);
 }
 export async function getBarcodeRuns(): Promise<BarcodeRun[]> {
   return get('/admin/rewards/barcodes/summary');
@@ -492,6 +513,7 @@ export const paged = {
   shortages: (params: { page?: number; limit?: number }) => getPage<Product>('/warehouse/receive/shortages', params),
   fullProductLog: (params: { page?: number; limit?: number; sort?: string; search?: string; status?: string }) =>getPage<Product>('/warehouse/products/full-log', params),
   rewardClaims: (params: { page?: number; limit?: number; status?: string; search?: string }) => getPage<RewardClaimRow>('/admin/rewards/claims', params),
+  rewardBarcodes: (params: { page?: number; limit?: number; status?: string; search?: string }) => getPage<RewardBarcodeAdminRow>('/admin/rewards/barcodes', params),
   rewardPainters: (params: { page?: number; limit?: number; search?: string }) => getPage<PainterAdminRow>('/admin/rewards/painters', params),
   activeRewardBarcodes: (params: { page?: number; limit?: number }) => listActiveRewardBarcodes(params),
 };

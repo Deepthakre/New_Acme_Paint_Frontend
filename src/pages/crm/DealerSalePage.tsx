@@ -5,9 +5,9 @@ import { Field, TextInput, Select } from '../../components/ui/Field';
 import Button, { LinkButton } from '../../components/ui/Button';
 import StatusPill from '../../components/ui/StatusPill';
 import InvoiceCard from '../../components/ui/InvoiceCard';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import * as api from '../../lib/apiClient';
-import { extractScannedId } from '../../lib/qr';
+import { extractScannedId, extractScannedQr } from '../../lib/qr';
 import type { ConfirmReceiptResult, DealerProfile, LedgerEntry, Product, ScannedItem } from '../../types';
 
 type DealerSaleTab = 'receive' | 'sell' | 'returns' | 'stock';
@@ -66,7 +66,7 @@ function ReceivePanel({ dealer, onDone }: { dealer: string; onDone: () => void }
 
   async function handleScan(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const qr = extractScannedId(scanValue);
+    const qr = extractScannedQr(scanValue);
     setScanValue('');
     // Refocus immediately so a handheld 2D barcode scanner (e.g. HENEX,
     // set up as a USB/Bluetooth "keyboard wedge") can keep firing
@@ -74,7 +74,7 @@ function ReceivePanel({ dealer, onDone }: { dealer: string; onDone: () => void }
     // the mouse — same as a retail checkout scanner.
     inputRef.current?.focus();
     if (!qr) return;
-    if (scanned.some((s) => s.qr === qr)) return; // already scanned
+    if (scanned.some((s) => extractScannedId(s.qr) === extractScannedId(qr))) return;
     const info = await api.getProductByQr(qr);
     setScanned((prev) => [...prev, info ? { qr, product: info.product, size: info.size } : { qr, notFound: true }]);
   }
@@ -133,7 +133,7 @@ function ReceivePanel({ dealer, onDone }: { dealer: string; onDone: () => void }
           <Table columns={['QR', 'Product', 'Size', '']} isEmpty={false}>
             {scanned.map((s) => (
               <tr key={s.qr} className="border-b border-line">
-                <td className="py-2 px-2.5 mono">{s.qr}</td>
+                <td className="py-2 px-2.5 mono">{extractScannedId(s.qr)}</td>
                 <td className="py-2 px-2.5">{s.notFound ? <span className="text-red">QR not recognized</span> : s.product}</td>
                 <td className="py-2 px-2.5">{s.notFound ? '—' : s.size}</td>
                 <td className="py-2 px-2.5">
@@ -189,7 +189,7 @@ function SellPanel({ dealer, onSold }: { dealer: string; onSold: () => void }) {
     setError('');
     setMsg('');
     try {
-      const p = await api.sellToCustomer({ qr: extractScannedId(qr), dealer, customerName });
+      const p = await api.sellToCustomer({ qr: extractScannedQr(qr), dealer, customerName });
       setMsg(`Sold ${p.product} (${p.size}) — QR ${p.qr} — to ${customerName || 'walk-in customer'}.`);
       setQr('');
       setCustomerName('');
@@ -229,7 +229,7 @@ function ReturnPanel({ dealer, onDone }: { dealer: string; onDone: () => void })
     setError('');
     setMsg('');
     try {
-      const p = await api.processReturn({ qr: extractScannedId(qr), reason, condition, dealer });
+      const p = await api.processReturn({ qr: extractScannedQr(qr), reason, condition, dealer });
       setMsg(`Return processed for ${p.qr} — marked as ${condition === 'resellable' ? 'back in dealer stock' : 'returned to factory'}.`);
       setQr('');
       onDone();

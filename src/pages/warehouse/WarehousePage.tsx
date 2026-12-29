@@ -5,9 +5,9 @@ import { Field, Select, NumberInput, TextInput } from '../../components/ui/Field
 import Button from '../../components/ui/Button';
 import Pagination from '../../components/ui/Pagination';
 import StatusPill from '../../components/ui/StatusPill';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import * as api from '../../lib/apiClient';
-import { extractScannedId } from '../../lib/qr';
+import { extractScannedQr } from '../../lib/qr';
 import type { Batch, DispatchOverviewRow, PendingDeliveryRow, Product } from '../../types';
 
 type WarehouseTab = 'dispatch' | 'pending' | 'shortage';
@@ -103,7 +103,7 @@ function DispatchPanel() {
   async function handleScan(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError('');
-    const value = extractScannedId(scanValue);
+    const value = extractScannedQr(scanValue);
     setScanValue('');
     // Refocus immediately so a handheld 2D barcode scanner (e.g. HENEX,
     // set up as a USB/Bluetooth "keyboard wedge") can keep firing
@@ -291,8 +291,14 @@ function PendingDeliveryPanel() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  function load() {
-    api.getPendingDeliveries().then(setItems);
+  async function load() {
+    try {
+      const pending = await api.getPendingDeliveries();
+      setItems(pending);
+      setSelected((current) => new Set([...current].filter((qr) => pending.some((item) => item.qr === qr))));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load pending deliveries.');
+    }
   }
   useEffect(() => {
     load();
@@ -316,7 +322,7 @@ function PendingDeliveryPanel() {
     setError('');
     setMsg('');
     try {
-      const res = await api.forceConfirmDelivery({ qrs: [...selected], confirmedBy: user?.name || 'Manufacturer' });
+      const res = await api.forceConfirmDelivery({ qrs: [...selected] });
       setMsg(`Marked ${res.received.length} unit(s) as delivered.${res.invoice ? ` Invoice ${res.invoice.invoiceId} raised.` : ''}`);
       setSelected(new Set());
       load();

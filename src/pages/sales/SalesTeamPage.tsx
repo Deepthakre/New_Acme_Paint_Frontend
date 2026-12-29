@@ -7,7 +7,7 @@ import Button, { LinkButton } from '../../components/ui/Button';
 import { IconPlus, IconUsers } from '../../components/ui/Icons';
 import StatusPill from '../../components/ui/StatusPill';
 import InvoiceCard from '../../components/ui/InvoiceCard';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import * as api from '../../lib/apiClient';
 import { GST_RATE } from '../../lib/constants';
 import type { DealerProfile, DealerPurchaseHistory, LedgerEntry, Order, OrderItemInput, ProductCatalogItem, User } from '../../types';
@@ -42,6 +42,14 @@ export default function SalesTeamPage() {
   return (
     <PageShell>
       {dealerNamesError && <div className="mb-4"><Flash kind="err">{dealerNamesError}</Flash></div>}
+      <Panel title="My Sales Rep Profile">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div><div className="text-xs text-ink-soft">Name</div><div className="font-semibold text-ink">{user.name}</div></div>
+          <div><div className="text-xs text-ink-soft">Username</div><div className="font-semibold text-ink">{user.username}</div></div>
+          <div><div className="text-xs text-ink-soft">Mobile</div><div className="font-semibold text-ink">{user.mobile || '—'}</div></div>
+          <div><div className="text-xs text-ink-soft">Role</div><div className="font-semibold text-ink">Sales Rep</div></div>
+        </div>
+      </Panel>
       <div className="flex gap-2 mb-5">
         {(
           [

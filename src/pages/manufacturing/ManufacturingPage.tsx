@@ -1,14 +1,14 @@
 import { useEffect, useState, useCallback, useRef, useMemo, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import * as XLSX from 'xlsx';
 import PageShell from '../../components/layout/PageShell';
 import { Panel, Table, Flash, Modal } from '../../components/ui/Misc';
+import { IconEdit, IconTrash } from '../../components/ui/Icons';
 import { Field, Select, NumberInput, TextInput } from '../../components/ui/Field';
 import Button, { LinkButton } from '../../components/ui/Button';
 import Pagination from '../../components/ui/Pagination';
 import QrScanner from '../../components/ui/QrScanner';
 import * as api from '../../lib/apiClient';
-import { verifyUrl, extractScannedId } from '../../lib/qr';
+import { verifyUrl, extractScannedId, extractScannedQr } from '../../lib/qr';
 import { buildLabelsHtml, COMPACT_LABEL_GAP_MM, fitLabelText, LABEL_TEMPLATES, printThermalLabels, type CompactLabelOptions, type LabelPaper, type LabelTemplate, type PrintableLabel } from '../../lib/printLabels';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import {
@@ -171,6 +171,7 @@ function BatchPanel({ catalog, accessories }: { catalog: ProductCatalogItem[]; a
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  const [showBatchModal, setShowBatchModal] = useState(false);
   const [labelBatches, setLabelBatches] = useState<BatchLabels[] | null>(null);
   const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
   const [loadingSelectedLabels, setLoadingSelectedLabels] = useState(false);
@@ -275,27 +276,38 @@ function BatchPanel({ catalog, accessories }: { catalog: ProductCatalogItem[]; a
     }
   }
 
-  function exportBatchesExcel() {
-    const rows = batches.map((b) => {
-      const act = activation[b.id] || { total: b.qty, active: 0 };
-      return {
-        Batch: b.id,
-        'Batch No': b.batchNo || '',
-        Product: b.product,
-        Size: b.size,
-        MRP: b.mrp,
-        Qty: b.qty,
-        'QR Mode': b.qrMode === 'multi' ? `Carton (${b.unitsPerCarton}/ctn)` : 'Single',
-        'QR Range': b.range,
-        'Mfg Date': b.manufacturingDate,
-        'USP Code': b.uspCode || '',
-        Activated: `${act.active} / ${act.total}`,
-      };
-    });
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Batches');
-    XLSX.writeFile(wb, 'trackpaint-batches.xlsx');
+  async function exportBatchesExcel() {
+    try {
+      const ExcelJSModule = (await import('exceljs')).default;
+      const workbook = new ExcelJSModule.Workbook();
+      const worksheet = workbook.addWorksheet('Batches');
+      worksheet.addRow(['Batch', 'Batch No', 'Product', 'Size', 'MRP', 'Qty', 'QR Mode', 'QR Range', 'Mfg Date', 'USP Code', 'Activated']);
+      worksheet.addRows(batches.map((batch) => {
+        const activationStatus = activation[batch.id] || { total: batch.qty, active: 0 };
+        return [
+          batch.id,
+          batch.batchNo || '',
+          batch.product,
+          batch.size,
+          batch.mrp,
+          batch.qty,
+          batch.qrMode === 'multi' ? `Carton (${batch.unitsPerCarton}/ctn)` : 'Single',
+          batch.range,
+          batch.manufacturingDate,
+          batch.uspCode || '',
+          `${activationStatus.active} / ${activationStatus.total}`,
+        ];
+      }));
+      const buffer = await workbook.xlsx.writeBuffer();
+      const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'trackpaint-batches.xlsx';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not export batch history.');
+    }
   }
 
   return (
@@ -303,16 +315,24 @@ function BatchPanel({ catalog, accessories }: { catalog: ProductCatalogItem[]; a
       <Panel
         title="Start a Production Batch"
         subtitle="Every unit gets a factory-signed QR the moment the batch is confirmed — but stays INACTIVE until scanned on the Activate QR tab, so a damaged or lost label can never enter transit. Pick a category first — brushes, rollers and tools get their own item + size list, just like paints do."
+        actions={
+          groups.length > 0 ? (
+            <Button variant="green" onClick={() => setShowBatchModal(true)}>Generate Barcode</Button>
+          ) : undefined
+        }
       >
-        <br />
-        <Flash kind="err">{error}</Flash>
-        <Flash kind="ok">{msg}</Flash>
         {groups.length === 0 ? (
           <p className="text-sm text-ink-soft">
             No products yet — switch to the <strong>Manage Products</strong> tab above to add one before starting a batch.
           </p>
-        ) : (
-          <form onSubmit={handleStartBatch} className="flex flex-wrap gap-x-6 gap-y-5 items-end">
+        ) : null}
+      </Panel>
+
+      {showBatchModal && (
+        <Modal title="Start a Production Batch" onClose={() => setShowBatchModal(false)}>
+          <Flash kind="err">{error}</Flash>
+          <Flash kind="ok">{msg}</Flash>
+          <form onSubmit={handleStartBatch} className="manufacturing-modal-form">
             <Field label="Category">
               <Select value={category} onChange={(e) => handleCategoryChange(e.target.value)}>
                 {groups.map((g) => (
@@ -360,12 +380,14 @@ function BatchPanel({ catalog, accessories }: { catalog: ProductCatalogItem[]; a
                 <NumberInput min={1} value={unitsPerCarton} onChange={(e) => setUnitsPerCarton(Number(e.target.value))} required />
               </Field>
             )}
-            <Button type="submit" variant="green" disabled={busy}>
-              {busy ? 'Generating QR…' : 'Start Batch'}
-            </Button>
+            <div className="manufacturing-modal-form-footer">
+              <Button type="submit" variant="green" disabled={busy}>
+                {busy ? 'Generating QR…' : 'Start Batch'}
+              </Button>
+            </div>
           </form>
-        )}
-      </Panel>
+        </Modal>
+      )}
 
       <Panel
         title="Batch History"
@@ -608,7 +630,7 @@ interface LabelInfoRowsProps {
 // manufacturer info that already prints on every paint label.
 function buildLabelRows(catalogItem: ProductCatalogItem | null, batch: Batch, size: string, qrId: string): [string, string, string?, string?][] {
   return [
-    ['QR ID', qrId],
+    ['Bucket ID', qrId],
     ['Product Name', batch.product],
     ['Item Code', catalogItem?.itemCode || '—', 'Batch No', batch.batchNo || '—'],
     ['USP No', batch.uspCode || '—', 'Mfg Date', batch.manufacturingDate],
@@ -997,7 +1019,7 @@ function ActivatePanel() {
     e.preventDefault();
     if (!scanValue.trim()) return;
     setBusy(true);
-    await activate(extractScannedId(scanValue));
+    await activate(extractScannedQr(scanValue));
     setScanValue('');
     setBusy(false);
     // Refocus so a handheld barcode scanner gun (USB/Bluetooth) can keep
@@ -1007,7 +1029,7 @@ function ActivatePanel() {
   }
 
   const handleCameraScan = useCallback((decodedText: string) => {
-    activate(extractScannedId(decodedText));
+    activate(extractScannedQr(decodedText));
   }, [activate]);
 
   return (
@@ -1018,7 +1040,6 @@ function ActivatePanel() {
       >
         <Flash kind="err">{error}</Flash>
         <Flash kind="ok">{msg}</Flash>
-        <br />
         <div className="flex gap-2 mb-4">
           <button
             type="button"
@@ -1035,7 +1056,6 @@ function ActivatePanel() {
             Scan with device camera
           </button>
         </div>
-        <br />
         {mode === 'manual' ? (
           <>
             <p className="text-xs text-ink-soft mb-2">
@@ -1070,8 +1090,100 @@ function ActivatePanel() {
         )}
       </Panel>
 
+      <QrReplacementPanel onReplaced={() => setRefreshTick((tick) => tick + 1)} />
       <ActivationListPanel refreshTick={refreshTick} />
     </>
+  );
+}
+
+function QrReplacementPanel({ onReplaced }: { onReplaced: () => void }) {
+  const [bucketId, setBucketId] = useState('');
+  const [reason, setReason] = useState('');
+  const [replacement, setReplacement] = useState<Product | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [labelTemplate, setLabelTemplate] = useState<LabelTemplate>('bold-grid');
+  const [compactOptions, setCompactOptions] = useState<CompactLabelOptions>({ spacingMm: 0.3, fontScale: 1.1 });
+  const { paper, controls, isRollWidthValid } = useLabelPaper();
+  const printableLabels = useMemo<PrintableLabel[]>(
+    () => replacement ? [{
+      qrValue: verifyUrl(replacement.qrString),
+      rows: [
+        ['Bucket ID', replacement.qr],
+        ['Product Name', replacement.product],
+        ['Size', replacement.size],
+        ['Batch', replacement.batchId],
+      ],
+      footer: 'Replacement bucket QR sticker',
+    }] : [],
+    [replacement]
+  );
+
+  async function replace(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const product = await api.replaceBucketQr(extractScannedId(bucketId), reason.trim());
+      setReplacement(product);
+      onReplaced();
+      setBucketId('');
+      setReason('');
+      setMessage(`Replacement QR recorded for ${product.qr}. The original Bucket ID is unchanged.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not record the QR replacement.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title="Replace a damaged bucket QR" subtitle="Scan the damaged bucket label, enter a reason, and print a replacement using the same signed QR and Bucket ID. Each replacement is recorded in the bucket history.">
+      <Flash kind="err">{error}</Flash>
+      <Flash kind="ok">{message}</Flash>
+      <form onSubmit={replace} className="flex flex-wrap gap-x-6 gap-y-5 items-end">
+        <Field label="Bucket ID / QR" className="min-w-[240px]">
+          <TextInput value={bucketId} onChange={(e) => setBucketId(e.target.value)} placeholder="Scan or enter PRD-2026-000001" required />
+        </Field>
+        <Field label="Replacement reason" className="min-w-[240px]">
+          <TextInput value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Damaged / unreadable label" required />
+        </Field>
+        <Button type="submit" variant="ochre" disabled={busy || !bucketId.trim() || reason.trim().length < 3}>
+          {busy ? 'Recording…' : 'Record QR replacement'}
+        </Button>
+      </form>
+      {replacement && (
+        <div className="mt-5 rounded-lg border border-line p-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <QRCodeSVG value={verifyUrl(replacement.qrString)} size={96} />
+            <div>
+              <div className="font-semibold">{replacement.qr} · {replacement.product} {replacement.size}</div>
+              <div className="text-xs text-ink-soft">The replacement encodes the same Bucket ID as the original sticker.</div>
+            </div>
+          </div>
+          <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(220px,0.75fr)_minmax(0,1.25fr)]">
+            <div>{controls}</div>
+            <LabelPrintPreview
+              labels={printableLabels}
+              paper={paper}
+              template={labelTemplate}
+              onTemplateChange={setLabelTemplate}
+              compactOptions={compactOptions}
+              onCompactOptionsChange={setCompactOptions}
+            />
+          </div>
+          <Button
+            variant="blue"
+            disabled={!isRollWidthValid}
+            onClick={() => confirmLabelPrint(paper, 1) && printThermalLabels(printableLabels, paper, labelTemplate, compactOptions)}
+          >
+            Print replacement sticker ({paper.width} × {paper.height} mm)
+          </Button>
+        </div>
+      )}
+    </Panel>
   );
 }
 
@@ -1153,7 +1265,7 @@ function ActivationListPanel({ refreshTick }: { refreshTick: number }) {
     setConfirmBusy(true);
     setConfirmError('');
     try {
-      await api.deactivateProduct(target.qr);
+      await api.deactivateProduct(target.qrString);
       setMsg(`${target.qr} has been marked Inactive.`);
       setError('');
       setConfirmTarget(null);
@@ -1192,7 +1304,7 @@ function ActivationListPanel({ refreshTick }: { refreshTick: number }) {
       </div>
 
       <Table
-        columns={['QR', 'Batch', 'Product', 'Size', 'Status', '']}
+        columns={['QR / Bucket ID', 'Batch', 'Product', 'Size', 'Status', 'QR history', '']}
         isEmpty={products.length === 0}
         emptyLabel={loading ? 'Loading…' : 'No QR codes found.'}
       >
@@ -1206,6 +1318,16 @@ function ActivationListPanel({ refreshTick }: { refreshTick: number }) {
               <span className={p.active ? 'text-green font-semibold' : 'text-ochre font-semibold'}>
                 {p.active ? 'Active' : 'Inactive'}
               </span>
+            </td>
+            <td className="py-2 px-2.5">
+              <details>
+                <summary className="cursor-pointer text-xs">{p.log.filter((entry) => entry.event.includes('ACTIVATED') || entry.event.includes('QR STICKER REPLACED')).length} event(s)</summary>
+                <ul className="mt-2 grid gap-1 text-[11px] text-ink-soft">
+                  {[...p.log].reverse().filter((entry) => entry.event.includes('ACTIVATED') || entry.event.includes('QR STICKER REPLACED')).map((entry, index) => (
+                    <li key={`${entry.ts || entry.time}-${index}`}>{entry.time} · {entry.who} · {entry.event}</li>
+                  ))}
+                </ul>
+              </details>
             </td>
             <td className="py-2 px-2.5 text-right">
               {p.active && <RowActionsMenu onInactivate={() => askInactivate(p)} />}
@@ -1360,6 +1482,7 @@ function AddProductPanel({ onChanged }: { onChanged: () => void }) {
   const [sizes, setSizes] = useState<string[]>([]);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  const [showAddProductModal, setShowAddProductModal] = useState(false);
 
   function set<K extends keyof typeof BLANK_FORM>(field: K, value: (typeof BLANK_FORM)[K]) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -1393,72 +1516,78 @@ function AddProductPanel({ onChanged }: { onChanged: () => void }) {
     <Panel
       title="Add Product"
       subtitle="Name, code, unit, sizes and USP go here. MRP isn't set here — it's entered per batch on Start Batch, since price can change between production runs. Manufacturer details are pre-filled since they're the same for every product."
+      actions={<Button variant="blue" onClick={() => setShowAddProductModal(true)}>Add Product</Button>}
     >
-      <Flash kind="err">{error}</Flash>
-      <Flash kind="ok">{msg}</Flash>
-      <br />
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-        <div className="flex flex-wrap gap-x-6 gap-y-5">
-          <Field label="Product Name">
-            <TextInput value={form.name} onChange={(e) => set('name', e.target.value)} required />
-          </Field>
-          <Field label="Item / Product Code">
-            <TextInput value={form.itemCode} onChange={(e) => set('itemCode', e.target.value)} required />
-          </Field>
-          <Field label="Unit">
-            <Select value={form.unit} onChange={(e) => handleUnitChange(e.target.value)}>
-              {UNIT_OPTIONS.map((u) => (
-                <option key={u} value={u}>{u === 'L' ? 'Litre (L)' : u === 'KG' ? 'Kilogram (KG)' : 'Pieces (Pcs)'}</option>
-              ))}
-            </Select>
-          </Field>
-        </div>
+      {showAddProductModal && (
+        <Modal title="Add Product" onClose={() => setShowAddProductModal(false)}>
+          <Flash kind="err">{error}</Flash>
+          <Flash kind="ok">{msg}</Flash>
+          <form onSubmit={handleSubmit} className="add-product-modal-form flex flex-col gap-5">
+            <div className="add-product-primary-grid flex flex-wrap gap-x-6 gap-y-5">
+              <Field label="Product Name">
+                <TextInput value={form.name} onChange={(e) => set('name', e.target.value)} required />
+              </Field>
+              <Field label="Item / Product Code">
+                <TextInput value={form.itemCode} onChange={(e) => set('itemCode', e.target.value)} required />
+              </Field>
+              <Field label="Unit">
+                <Select value={form.unit} onChange={(e) => handleUnitChange(e.target.value)}>
+                  {UNIT_OPTIONS.map((u) => (
+                    <option key={u} value={u}>{u === 'L' ? 'Litre (L)' : u === 'KG' ? 'Kilogram (KG)' : 'Pieces (Pcs)'}</option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
 
-        <Field label={`Sizes this product comes in (${form.unit})`}>
-          <SizeTagInput
-            unit={form.unit}
-            sizes={sizes}
-            onAdd={(s) => setSizes((cur) => [...cur, s])}
-            onRemove={(s) => setSizes((cur) => cur.filter((x) => x !== s))}
-          />
-        </Field>
+            <Field label={`Sizes this product comes in (${form.unit})`} className="add-product-section-card">
+              <SizeTagInput
+                unit={form.unit}
+                sizes={sizes}
+                onAdd={(s) => setSizes((cur) => [...cur, s])}
+                onRemove={(s) => setSizes((cur) => cur.filter((x) => x !== s))}
+              />
+            </Field>
 
-        <Field label="USP / Key Product Information">
-          <textarea
-            className="px-2.5 py-2 border border-line rounded-lg text-sm bg-white w-full min-h-[70px]"
-            value={form.usp}
-            onChange={(e) => set('usp', e.target.value)}
-            required
-          />
-        </Field>
+            <Field label="USP / Key Product Information" className="add-product-section-card">
+              <textarea
+                className="px-2.5 py-2 border border-line rounded-lg text-sm bg-white w-full min-h-[70px]"
+                value={form.usp}
+                onChange={(e) => set('usp', e.target.value)}
+                required
+              />
+            </Field>
 
-        <div className="border-t border-line pt-4">
-          <div className="text-xs font-semibold text-ink-soft uppercase mb-3">
-            Manufacturer details — pre-filled, same for every product (edit only if it changes)
-          </div>
-          <div className="flex flex-wrap gap-x-6 gap-y-5">
-            <Field label="Manufactured By">
-              <TextInput value={form.manufacturedBy} onChange={(e) => set('manufacturedBy', e.target.value)} required />
-            </Field>
-            <Field label="Manufacturer Address" className="flex-1 min-w-[280px]">
-              <TextInput value={form.address} onChange={(e) => set('address', e.target.value)} required />
-            </Field>
-          </div>
-          <div className="flex flex-wrap gap-x-6 gap-y-5 mt-5">
-            <Field label="Email">
-              <TextInput type="email" value={form.email} onChange={(e) => set('email', e.target.value)} required />
-            </Field>
-            <Field label="Website">
-              <TextInput value={form.website} onChange={(e) => set('website', e.target.value)} required />
-            </Field>
-            <Field label="Helpline Number">
-              <TextInput value={form.helpline} onChange={(e) => set('helpline', e.target.value)} required />
-            </Field>
-          </div>
-        </div>
+            <div className="add-product-manufacturer border-t border-line pt-4">
+              <div className="text-xs font-semibold text-ink-soft uppercase mb-3">
+                Manufacturer details — pre-filled, same for every product (edit only if it changes)
+              </div>
+              <div className="add-product-manufacturer-grid flex flex-wrap gap-x-6 gap-y-5">
+                <Field label="Manufactured By">
+                  <TextInput value={form.manufacturedBy} onChange={(e) => set('manufacturedBy', e.target.value)} required />
+                </Field>
+                <Field label="Manufacturer Address" className="flex-1 min-w-[280px]">
+                  <TextInput value={form.address} onChange={(e) => set('address', e.target.value)} required />
+                </Field>
+              </div>
+              <div className="add-product-manufacturer-grid add-product-manufacturer-grid-secondary flex flex-wrap gap-x-6 gap-y-5 mt-5">
+                <Field label="Email">
+                  <TextInput type="email" value={form.email} onChange={(e) => set('email', e.target.value)} required />
+                </Field>
+                <Field label="Website">
+                  <TextInput value={form.website} onChange={(e) => set('website', e.target.value)} required />
+                </Field>
+                <Field label="Helpline Number">
+                  <TextInput value={form.helpline} onChange={(e) => set('helpline', e.target.value)} required />
+                </Field>
+              </div>
+            </div>
 
-        <Button type="submit" variant="blue" className="self-start">Add Product</Button>
-      </form>
+            <div className="add-product-form-footer">
+              <Button type="submit" variant="blue">Add Product</Button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </Panel>
   );
 }
@@ -1470,6 +1599,14 @@ function ProductListPanel({ catalog, onChanged }: { catalog: ProductCatalogItem[
   const [sizes, setSizes] = useState<string[]>([]);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  const [productPage, setProductPage] = useState(1);
+  const productPageSize = 10;
+  const visibleProducts = catalog.slice((productPage - 1) * productPageSize, productPage * productPageSize);
+  const hasNextProductPage = productPage * productPageSize < catalog.length;
+
+  useEffect(() => {
+    setProductPage(1);
+  }, [catalog]);
 
   function set<K extends keyof typeof BLANK_FORM>(field: K, value: (typeof BLANK_FORM)[K]) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -1596,7 +1733,7 @@ function ProductListPanel({ catalog, onChanged }: { catalog: ProductCatalogItem[
         isEmpty={catalog.length === 0}
         emptyLabel="No products yet — add one above."
       >
-        {catalog.map((it) => (
+        {visibleProducts.map((it) => (
           <tr key={it.itemCode} className="border-b border-line align-top">
             <td className="py-2 px-2.5 mono">{it.itemCode}</td>
             <td className="py-2 px-2.5">{it.name}</td>
@@ -1606,13 +1743,20 @@ function ProductListPanel({ catalog, onChanged }: { catalog: ProductCatalogItem[
             <td className="py-2 px-2.5">{it.helpline}</td>
             <td className="py-2 px-2.5">
               <div className="flex gap-2">
-                <LinkButton onClick={() => startEdit(it)}>Edit</LinkButton>
-                <LinkButton onClick={() => handleDelete(it.itemCode)} className="text-red">Delete</LinkButton>
+                <button type="button" onClick={() => startEdit(it)} className="product-list-icon-action" title="Edit product" aria-label={`Edit ${it.name}`}>
+                  <IconEdit className="w-4 h-4" />
+                </button>
+                <button type="button" onClick={() => handleDelete(it.itemCode)} className="product-list-icon-action text-red" title="Delete product" aria-label={`Delete ${it.name}`}>
+                  <IconTrash className="w-4 h-4" />
+                </button>
               </div>
             </td>
           </tr>
         ))}
       </Table>
+      {(productPage > 1 || hasNextProductPage) && (
+        <Pagination page={productPage} hasNext={hasNextProductPage} onPage={setProductPage} />
+      )}
     </Panel>
   );
 }

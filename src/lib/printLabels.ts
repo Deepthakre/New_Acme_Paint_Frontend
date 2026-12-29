@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 
 export interface PrintableLabel {
@@ -84,7 +85,7 @@ function renderProductLabel(label: PrintableLabel, qrMarkup: string, compact: bo
     `<div class="product-identifier"><span class="k">${esc(key)}:</span><span class="v">${esc(value)}</span></div>`
   ).join('');
   const detailMarkup = mainDetails.map(({ key, value }) =>
-    `<div class="product-detail${key === 'Product Name' ? ' product-name' : ''}${key === 'QR ID' ? ' product-qr-id' : ''}${key === 'MRP' ? ' product-price-detail' : ''}${key === 'Item Code' ? ' product-item-code' : ''}"><span class="k">${esc(key)}:</span> <span class="v">${esc(value)}</span></div>`
+    `<div class="product-detail${key === 'Product Name' ? ' product-name' : ''}${key === 'QR ID' || key === 'Bucket ID' ? ' product-qr-id' : ''}${key === 'MRP' ? ' product-price-detail' : ''}${key === 'Item Code' ? ' product-item-code' : ''}"><span class="k">${esc(key)}:</span> <span class="v">${esc(value)}</span></div>`
   ).join('');
   const priceMarkup = price
     ? wideProduct
@@ -156,7 +157,7 @@ export function buildLabelsHtml(
   const labelMarkup = labels
     .map((l) => {
       const svg = renderToStaticMarkup(
-        <QRCodeSVG value={l.qrValue} size={256} level="M" includeMargin={true} />
+        createElement(QRCodeSVG, { value: l.qrValue, size: 256, level: 'M', includeMargin: true })
       );
       if (isStructuredProductLabel || isCompactSquare) {
         const portraitLayout = isLargePortrait && !rotateDesign;

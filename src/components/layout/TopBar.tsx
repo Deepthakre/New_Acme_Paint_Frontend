@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import { ROLE_TABS, ROLE_LABELS, TAB_META } from '../../lib/constants';
 import {
   IconFactory, IconWarehouse, IconStorefront, IconGauge,

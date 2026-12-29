@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import PageShell from '../../components/layout/PageShell';
-import { Panel, Table, Flash } from '../../components/ui/Misc';
+import { Panel, Table, Flash, Modal } from '../../components/ui/Misc';
 import { Field, TextInput, NumberInput, Select } from '../../components/ui/Field';
 import Button from '../../components/ui/Button';
 import StatusPill from '../../components/ui/StatusPill';
+import Pagination from '../../components/ui/Pagination';
 import * as api from '../../lib/apiClient';
 import { ACCESSORY_CATEGORIES } from '../../lib/constants';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -36,6 +37,8 @@ export default function AccessoriesPage() {
   const [error, setError] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [search, setSearch] = useState('');
+  const [inventoryPage, setInventoryPage] = useState(1);
+  const inventoryPageSize = 10;
   // Debounced so filtering the ~60-item catalog runs once per pause in
   // typing, not on every keystroke.
   const debouncedSearch = useDebouncedValue(search, 200);
@@ -60,6 +63,12 @@ export default function AccessoriesPage() {
       return matchesCategory && matchesSearch;
     });
   }, [items, categoryFilter, debouncedSearch]);
+  const paginatedItems = filtered.slice((inventoryPage - 1) * inventoryPageSize, inventoryPage * inventoryPageSize);
+  const hasNextInventoryPage = inventoryPage * inventoryPageSize < filtered.length;
+
+  useEffect(() => {
+    setInventoryPage(1);
+  }, [categoryFilter, debouncedSearch]);
 
   async function handlePriceUpdate(sku: string, price: string | number) {
     setError('');
@@ -86,7 +95,7 @@ export default function AccessoriesPage() {
         title="Accessories Inventory"
         subtitle={`${filtered.length} of ${items.length} items — brushes, rollers & textures, and tools all live here.`}
         actions={
-          <div className="flex flex-wrap gap-2 items-center">
+          <div className="accessory-inventory-actions">
             <TextInput placeholder="Search item…" value={search} onChange={(e) => setSearch(e.target.value)} />
             <Select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
               {categories.map((c) => (
@@ -99,7 +108,7 @@ export default function AccessoriesPage() {
         <Flash kind="err">{error}</Flash>
         <Flash kind="ok">{msg}</Flash>
         <Table columns={['SKU', 'Name', 'Category', 'Sizes', 'Price', 'Stock', 'Reorder Level', 'Status']} isEmpty={filtered.length === 0}>
-          {filtered.map((it) => (
+          {paginatedItems.map((it) => (
             <tr key={it.sku} className="border-b border-line align-top">
               <td className="py-2 px-2.5 mono">{it.sku}</td>
               <td className="py-2 px-2.5">{it.name}</td>
@@ -125,6 +134,9 @@ export default function AccessoriesPage() {
             </tr>
           ))}
         </Table>
+        {(inventoryPage > 1 || hasNextInventoryPage) && (
+          <Pagination page={inventoryPage} hasNext={hasNextInventoryPage} onPage={setInventoryPage} />
+        )}
       </Panel>
     </PageShell>
   );
@@ -144,6 +156,7 @@ function AddItemPanel({ onAdded, setMsg, setError }: SubPanelProps) {
   const [price, setPrice] = useState(50);
   const [stock, setStock] = useState(0);
   const [reorder, setReorder] = useState(10);
+  const [showModal, setShowModal] = useState(false);
 
   async function handleAdd(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -172,8 +185,15 @@ function AddItemPanel({ onAdded, setMsg, setError }: SubPanelProps) {
   }
 
   return (
-    <Panel title="Add Accessory Item" subtitle="Give it every size it comes in, comma-separated — they'll show as a dropdown-style list on that row.">
-      <form onSubmit={handleAdd} className="flex flex-wrap gap-4 items-end">
+    <Panel
+      title="Add Accessory Item"
+      subtitle="Give it every size it comes in, comma-separated — they'll show as a dropdown-style list on that row."
+      actions={<Button variant="blue" onClick={() => setShowModal(true)}>Add Accessory Item</Button>}
+      className="accessory-add-panel"
+    >
+      {showModal && (
+      <Modal title="Add Accessory Item" onClose={() => setShowModal(false)}>
+      <form onSubmit={handleAdd} className="accessory-add-modal-form">
         <Field label="Item name">
           <TextInput value={name} onChange={(e) => setName(e.target.value)} required />
         </Field>
@@ -202,6 +222,8 @@ function AddItemPanel({ onAdded, setMsg, setError }: SubPanelProps) {
         </Field>
         <Button type="submit" variant="blue">Add Item</Button>
       </form>
+      </Modal>
+      )}
     </Panel>
   );
 }

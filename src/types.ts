@@ -1,9 +1,6 @@
 // ---------- SHARED DOMAIN TYPES ----------
 // This is the single source of truth for the shapes flowing between pages
-// and lib/dataService.ts. Keep it in sync with dataService's return shapes —
-// when the real backend lands, these types become the frontend/backend
-// contract (e.g. generated from an OpenAPI schema), so treat changes here
-// as changes to that contract.
+// and lib/apiClient.ts. Keep it in sync with the backend API contract.
 
 export type Role = 'admin' | 'warehouse' | 'dealer' | 'salesrep' | 'customer';
 
@@ -60,6 +57,13 @@ export interface SalesRepDealerRegistrationPayload {
   address: string;
 }
 
+export interface SalesRepRegistrationPayload {
+  username: string;
+  password: string;
+  fullName: string;
+  mobile: string;
+}
+
 export interface DealerProfile {
   businessName: string;
   owner?: string;
@@ -87,7 +91,9 @@ export interface Product {
   size: string;
   status: ProductStatus;
   active: boolean;
+  qrVersion?: number;
   holder: string;
+  dealer?: string;
   cartonId: string | null;
   log: LogEntry[];
   invoiceId?: string;
@@ -303,9 +309,45 @@ export interface DashboardStats {
   totalBatches: number;
 }
 
+export interface ManufacturerTrackingStats {
+  totalManufactured: number;
+  totalDispatched: number;
+  dealerStockByProduct: Array<{ dealer: string; product: string; size: string; buckets: number; inTransit: number }>;
+  coupons: { generated: number; claimed: number; pending: number };
+  dealerRewardClaims: Array<{ dealer: string; claims: number; pending: number; failed: number; paid: number; paidPaise: number }>;
+  totalRewardsPaidPaise: number;
+}
+
+export type SalesAnalyticsPeriod = 'today' | 'weekly' | 'monthly' | 'yearly';
+
+export interface SalesAnalyticsMetric {
+  dealer: string;
+  product: string;
+  size: string;
+  buckets: number;
+}
+
+export interface PainterSalesAnalyticsMetric extends SalesAnalyticsMetric {
+  painter: string;
+}
+
+export interface SalesAnalyticsData {
+  period: SalesAnalyticsPeriod;
+  from: string;
+  to: string;
+  availableProducts: string[];
+  dealerPurchases: SalesAnalyticsMetric[];
+  dealerSales: SalesAnalyticsMetric[];
+  painterSales: PainterSalesAnalyticsMetric[];
+  dealerPerformance: Array<{ dealer: string; purchased: number; sold: number }>;
+  productBreakdown: Array<{ product: string; size: string; buckets: number; purchased: number; sold: number; painterSales: number }>;
+  topDealers: Array<{ dealer: string; purchased: number; sold: number }>;
+  topPainters: Array<{ painter: string; dealer: string; buckets: number }>;
+}
+
 export interface VerifyProductFound {
   found: true;
-  product: Product;
+  product: Pick<Product, 'qr' | 'product' | 'size' | 'status' | 'active'>;
   master: ProductCatalogItem;
   manufacturingDate: string | null;
   mrp: number | null;
@@ -348,7 +390,7 @@ export interface PendingDeliveryRow {
 }
 export interface VerifyProductNotFound {
   found: false;
-  reason?: 'signature_mismatch';
+  reason?: 'signature_mismatch' | 'replaced_qr';
 }
 
 // ---------- PAINTER REWARD PROGRAMME (barcode sticker -> automatic UPI payout) ----------
@@ -380,6 +422,8 @@ export interface VerifiedSession {
 export interface CodeInfo {
   size: string;
   amountPaise: number;
+  bucketId?: string;
+  dealer?: string;
 }
 
 export interface ClaimOutcome {
@@ -387,6 +431,8 @@ export interface ClaimOutcome {
   status: RewardClaimStatus;
   amountPaise: number;
   size: string;
+  bucketId?: string;
+  dealer?: string;
   upiId: string;
   failureReason: string | null;
   message: string;
@@ -396,6 +442,8 @@ export interface ClaimOutcome {
 export interface MyClaim {
   id: string;
   size: string;
+  bucketId?: string;
+  dealer?: string;
   amountPaise: number;
   upiId: string;
   status: RewardClaimStatus;
@@ -417,11 +465,13 @@ export interface RewardRate {
 export interface PrintableBarcode {
   serial: string;
   size: string;
+  bucketId?: string;
   code: string;
 }
 
 export interface GenerateBarcodesResult {
   generated: number;
+  remaining?: number;
   label: string;
   size: string;
   amountPaise: number;
@@ -444,20 +494,34 @@ export interface BarcodeRun {
 export interface RewardBarcodeActivationResult {
   serial: string;
   size: string;
+  bucketId?: string;
   alreadyActive: boolean;
 }
 
 export interface ActiveRewardBarcode {
   serial: string;
   size: string;
+  bucketId?: string;
   batchLabel: string;
   status: 'ACTIVE';
+  updatedAt: string;
+}
+
+export interface RewardBarcodeAdminRow {
+  serial: string;
+  bucketId?: string;
+  size: string;
+  batchLabel: string;
+  status: 'INACTIVE' | 'ACTIVE' | 'CLAIMED' | 'VOID';
+  createdAt: string;
   updatedAt: string;
 }
 
 export interface RewardClaimRow {
   id: string;
   barcodeSerial: string;
+  bucketId?: string;
+  dealer?: string;
   size: string;
   amountPaise: number;
   painterId: string;

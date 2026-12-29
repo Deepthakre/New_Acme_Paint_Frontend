@@ -1,8 +1,8 @@
 // Painter-facing reward API. Deliberately SEPARATE from the staff client in apiClient.ts: its own axios
 // instance and its own in-memory session, so a painter's verification and a staff login can never mix.
 //
-// There is no painter account / password / cookie. The painter proves their mobile number with an OTP and
-// gets a session token, remembered on this device until it expires (so a reload does not ask for the OTP again).
+// There is no painter account / password / cookie. The painter proves their mobile number with an OTP.
+// The short-lived session remains in memory only and is cleared on reload.
 import axios from 'axios';
 import { api as staffApi, ApiRequestError } from './apiClient';
 import { parseValidationIssues } from './apiError';
@@ -16,43 +16,10 @@ export interface PainterSession {
   expiresAt: number; // epoch ms
   saved: SavedPainter | null;
 }
-const SESSION_KEY = 'acme-painter-session';
+let session: PainterSession | null = null;
 
-function readStored(): PainterSession | null {
-  try {
-    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null') as PainterSession | null;
-    return s?.token && s.mobile && s.expiresAt > Date.now() ? s : null;
-  } catch {
-    return null;
-  }
-}
-function store(s: PainterSession | null): void {
-  try {
-    if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
-    else localStorage.removeItem(SESSION_KEY);
-  } catch {
-    /* storage blocked: the session stays in memory only */
-  }
-}
-let session: PainterSession | null = readStored();
-
-// One "verified phone" token per mobile. Kept on sign-out, so a registered painter is not sent another OTP.
-const deviceKey = (mobile: string) => `acme-painter-device:${mobile}`;
-function readDeviceToken(mobile: string): string | undefined {
-  try {
-    return localStorage.getItem(deviceKey(mobile)) || undefined;
-  } catch {
-    return undefined;
-  }
-}
 function startSession(mobile: string, data: VerifiedSession): PainterSession {
   session = { token: data.sessionToken, mobile, expiresAt: Date.now() + data.expiresInSeconds * 1000 - 5000, saved: data.painter };
-  store(session);
-  try {
-    if (data.deviceToken) localStorage.setItem(deviceKey(mobile), data.deviceToken);
-  } catch {
-    /* storage blocked: an OTP will be asked next time */
-  }
   return session;
 }
 
@@ -63,13 +30,11 @@ export function getSession(): PainterSession | null {
 }
 export function clearSession(): void {
   session = null;
-  store(null);
 }
 /** Keep the remembered profile in step with what was last submitted. */
 export function rememberSaved(saved: SavedPainter): void {
   if (!session) return;
   session = { ...session, saved };
-  store(session);
 }
 
 // Stable anonymous id of this phone's browser - lets the server notice one phone being used for many mobiles.
@@ -121,8 +86,12 @@ async function call<T>(fn: () => Promise<{ data: { data: T } }>): Promise<T> {
 export const rewardApi = {
   /** Returns a session when no OTP is needed, or null when an OTP has been sent. */
   async sendOtp(mobile: string): Promise<PainterSession | null> {
-    const data = await call<{ sent: boolean; session?: VerifiedSession }>(() => http.post('/rewards/otp/send', { mobile, deviceToken: readDeviceToken(mobile) }));
+    const data = await call<{ sent: boolean; session?: VerifiedSession }>(() => http.post('/rewards/otp/send', { mobile }));
     return data.session ? startSession(mobile, data.session) : null;
+  },
+
+  async resendOtp(mobile: string): Promise<void> {
+    await call<{ sent: boolean }>(() => http.post('/rewards/otp/resend', { mobile }));
   },
 
   async verifyOtp(mobile: string, otp: string): Promise<PainterSession> {

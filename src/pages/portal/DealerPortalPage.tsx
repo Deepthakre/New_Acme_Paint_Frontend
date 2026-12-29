@@ -5,7 +5,7 @@ import { Field, TextInput, NumberInput, Select } from '../../components/ui/Field
 import Button, { LinkButton } from '../../components/ui/Button';
 import StatusPill from '../../components/ui/StatusPill';
 import InvoiceCard from '../../components/ui/InvoiceCard';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import * as api from '../../lib/apiClient';
 import type { DealerBalance, DealerProfile, DealerPurchaseHistory, LedgerEntry, Order, ProductCatalogItem, Voucher } from '../../types';
 

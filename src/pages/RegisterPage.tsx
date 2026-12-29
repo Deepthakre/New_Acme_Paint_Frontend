@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/useAuth';
+import { useToast } from '../context/useToast';
 import Button from '../components/ui/Button';
 import { Field, TextInput, Select } from '../components/ui/Field';
 import { ApiRequestError } from '../lib/apiClient';
@@ -9,7 +9,7 @@ import * as api from '../lib/apiClient';
 import { PASSWORD_RULES, validateRegistration, type FieldErrors, type RegisterForm } from '../lib/validation';
 import type { RegisterPayload, Role } from '../types';
 
-const SELF_REGISTER_ROLES: Role[] = ['dealer', 'customer', 'salesrep'];
+const SELF_REGISTER_ROLES: Role[] = ['dealer', 'customer'];
 const ROLE_HOME: Partial<Record<Role, string>> = { dealer: '/dealer-sale', salesrep: '/sales-team', customer: '/r' };
 
 function isSelfRegisterRole(value: string | null): value is Role {
@@ -45,6 +45,7 @@ export default function RegisterPage() {
   const roleParam = searchParams.get('role');
   const initialRole: Role = salesRepRegistration ? 'dealer' : isSelfRegisterRole(roleParam) ? roleParam : 'dealer';
   const [role, setRole] = useState<Role>(initialRole);
+  const canCreateSalesRep = user?.role === 'admin';
   const [form, setForm] = useState<RegisterForm>({
     username: '', password: '', businessName: '', owner: '', fullName: '', mobile: '', address: '',
   });
@@ -111,6 +112,16 @@ export default function RegisterPage() {
         });
         toast.success('Dealer account created. Share the sign-in details securely with the dealer.');
         navigate('/sales-team');
+      } else if (role === 'salesrep') {
+        if (!canCreateSalesRep) throw new Error('Sales Rep accounts can only be created by an administrator.');
+        await api.registerSalesRep({
+          username: form.username.trim(),
+          password: form.password,
+          fullName: form.fullName.trim(),
+          mobile: form.mobile.trim(),
+        });
+        toast.success('Sales Rep account created. Share the sign-in details securely.');
+        navigate('/');
       } else {
         const base = { role, username: form.username.trim(), password: form.password, mobile: form.mobile.trim() };
         const payload: RegisterPayload =
@@ -168,7 +179,7 @@ export default function RegisterPage() {
         <p className="text-ink-soft text-[13px] mb-6 leading-relaxed">
           {salesRepRegistration
             ? 'Enter the dealer business and sign-in details. The dealer will appear in the Dealer selector when you return to Sales Team.'
-            : 'Dealers, sales reps, and customers can self-register here. Admin and Warehouse accounts are provisioned by the admin.'}
+            : 'Dealers and customers can self-register. Sales Rep, Admin, and Warehouse accounts are provisioned by an administrator.'}
         </p>
 
         {/* noValidate: our own checks (with clear messages) run instead of the browser's generic bubbles. */}
@@ -183,7 +194,7 @@ export default function RegisterPage() {
                 }}
               >
                 <option value="dealer">Dealer</option>
-                <option value="salesrep">Sales Rep</option>
+                {canCreateSalesRep && <option value="salesrep">Sales Rep</option>}
                 <option value="customer">Customer</option>
               </Select>
             </Field>

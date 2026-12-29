@@ -470,6 +470,8 @@ export async function downloadAdminReport(): Promise<void> {
     columns: [
       { header: 'Claim ID', key: 'id', width: 18 },
       { header: 'Sticker Serial', key: 'barcodeSerial', width: 16 },
+      { header: 'Bucket ID', key: 'bucketId', width: 20 },
+      { header: 'Dealer', key: 'dealer', width: 24 },
       { header: 'Bucket Size', key: 'size', width: 12 },
       { header: 'Painter Name', key: 'painterName', width: 24 },
       { header: 'Mobile', key: 'mobile', width: 14 },
