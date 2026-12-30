@@ -328,6 +328,7 @@ export interface SalesAnalyticsMetric {
 }
 
 export interface PainterSalesAnalyticsMetric extends SalesAnalyticsMetric {
+  rewardPaise?: number;
   painter: string;
 }
 
@@ -343,6 +344,13 @@ export interface SalesAnalyticsData {
   productBreakdown: Array<{ product: string; size: string; buckets: number; purchased: number; sold: number; painterSales: number }>;
   topDealers: Array<{ dealer: string; purchased: number; sold: number }>;
   topPainters: Array<{ painter: string; dealer: string; buckets: number }>;
+  trend: Array<{ key: string; purchased: number; sold: number; painter: number; revenue: number }>;
+  revenue: {
+    billed: number;
+    collected: number | null;
+    byDealer: Array<{ dealer: string; amount: number }>;
+    byProduct: Array<{ product: string; amount: number }>;
+  };
 }
 
 export interface VerifyProductFound {

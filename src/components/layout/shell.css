@@ -1,0 +1,15 @@
+/* Staff workspace shell. Scoped so the public painter pages keep their own look. */
+.staff-shell .app-sidebar { background:linear-gradient(180deg,#0c2b36 0%,#0f4650 55%,#12635f 100%); box-shadow:6px 0 30px rgba(12,43,54,.16); }
+.staff-shell .sidebar-brand { border-bottom:1px solid rgba(255,255,255,.1); margin-bottom:18px; padding-bottom:18px; }
+.staff-shell .sidebar-section-label { color:rgba(255,255,255,.55); }
+.staff-shell .sidebar-link { min-height:42px; border-radius:12px; margin-bottom:3px; font-size:13px; transition:background .2s,transform .2s; }
+.staff-shell .sidebar-link:hover { transform:translateX(3px); }
+.staff-shell .sidebar-link.is-active { background:linear-gradient(100deg,#0d9488,#2477c9); box-shadow:0 8px 18px rgba(4,30,40,.3); }
+.staff-shell .sidebar-icon,.staff-shell .sidebar-link.is-active .sidebar-icon { color:inherit; }
+.staff-shell .sidebar-profile { padding:10px; border-radius:14px; background:rgba(255,255,255,.08); }
+.staff-shell .avatar { background:linear-gradient(135deg,#f2a93b,#f26b3a); color:#fff; }
+.staff-shell .workspace-context { border:0; border-radius:20px; background:#fff; box-shadow:0 10px 30px rgba(18,50,61,.08); border-bottom:4px solid transparent; border-image:none; background-image:linear-gradient(#fff,#fff),linear-gradient(90deg,#0d9488,#6d5ae6,#f26b3a,#d6337a); background-origin:border-box; background-clip:padding-box,border-box; }
+.staff-shell .workspace-mark { background:linear-gradient(135deg,#167a78,#2477c9); color:#fff; }
+.staff-shell .ui-panel { border-radius:18px; box-shadow:0 8px 26px rgba(18,50,61,.06); }
+.staff-shell .mobile-topbar { box-shadow:0 6px 18px rgba(12,43,54,.14); }
+@media (prefers-reduced-motion:reduce) { .staff-shell .sidebar-link { transition:none; } }

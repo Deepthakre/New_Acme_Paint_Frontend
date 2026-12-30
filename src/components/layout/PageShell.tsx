@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import TopBar from './TopBar';
+import './shell.css';
 import { TAB_META } from '../../lib/constants';
 
 export default function PageShell({ children }: { children: ReactNode }) {
@@ -21,7 +22,7 @@ export default function PageShell({ children }: { children: ReactNode }) {
   }; 
 
   return (
-    <div className="app-shell min-h-screen bg-bg">
+    <div className="app-shell staff-shell min-h-screen bg-bg">
       <TopBar />
       <main className="app-main min-h-screen">
         <div className="app-content max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-9 py-5 sm:py-7">
